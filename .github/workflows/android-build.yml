@@ -1,0 +1,63 @@
+name: Android build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Web UI smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - name: Install test dependency
+        working-directory: tests
+        run: npm ci
+      - name: Run Playwright smoke suite
+        working-directory: tests
+        run: npm test
+
+  build:
+    name: Build APK (CI-signed test artifact)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK 35 packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
+      - name: Build with an ephemeral CI key
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci-key.p12" -storetype PKCS12 \
+            -alias quilldove -keyalg RSA -keysize 2048 -validity 3650 \
+            -storepass ci-only-password -keypass ci-only-password \
+            -dname "CN=Quilldove CI,O=Quilldove,C=CN"
+          printf %s 'ci-only-password' > "$RUNNER_TEMP/ks-pass.txt"
+          export QUILLDOVE_KEYSTORE="$RUNNER_TEMP/ci-key.p12"
+          export QUILLDOVE_KS_PASS_FILE="$RUNNER_TEMP/ks-pass.txt"
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          export BUILD_DIR="$RUNNER_TEMP/quilldove-build"
+          export OUT="$RUNNER_TEMP/Quilldove-v$(tr -d '[:space:]' < VERSION)-ci.apk"
+          bash scripts/build-apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Quilldove-CI-APK
+          path: ${{ runner.temp }}/Quilldove-*.apk
+          if-no-files-found: error

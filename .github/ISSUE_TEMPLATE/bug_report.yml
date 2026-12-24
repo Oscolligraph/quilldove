@@ -1,0 +1,57 @@
+name: 问题反馈 / Bug report
+description: 报告一个可以复现的问题
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请确认使用的是最新 Release，并移除日志或截图中的私人文档内容。
+  - type: input
+    id: version
+    attributes:
+      label: Quilldove 版本
+      placeholder: "例如 2.0.0（首页左下角 / 设置中可见）"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 设备与系统
+      placeholder: "例如 平板：小米 Pad 6 / Android 14；手机：Pixel 8 / Android 15"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 出问题的区域
+      options:
+        - 阅读 / 渲染
+        - 编辑 / 保存
+        - 文件夹与本地图片
+        - 外观 / 主题
+        - 应用内更新
+        - 安装 / 启动
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开……
+        2. 点击……
+        3. 看到……
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果与实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 截图或日志（可选）
+      description: 请勿上传私人文稿、密钥或完整文件路径。

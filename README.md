@@ -1,0 +1,210 @@
+<div align="center">
+
+# Quilldove
+
+**本地优先的 Android Markdown 读写工具**
+
+把字写下来，让心静下来。
+
+[![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#下载与安装)
+[![Version](https://img.shields.io/badge/version-2.0.0-B54832)](CHANGELOG.md)
+[![License](https://img.shields.io/badge/license-MIT-2F6D5A)](LICENSE)
+[![No account](https://img.shields.io/badge/account-not%20required-777777)](#隐私与权限)
+
+[下载最新版](https://github.com/Oscolligraph/quilldove/releases/latest) ·
+[用户指南](docs/USER_GUIDE.md) ·
+[更新与发版](docs/UPDATING_AND_RELEASING.md) ·
+[GitHub 发布手册](docs/GITHUB_PUBLISH.md) ·
+[架构说明](docs/ARCHITECTURE.md)
+
+</div>
+
+![Quilldove 手机端书架与文档列表](docs/screenshots/android-drawer.png)
+
+## 这是什么
+
+Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
+既能像阅读器一样安静地读，也能像轻量 Typora 一样直接写。没有账号、没有云同步、没有统计埋点；
+阅读、编辑、保存、本地图片与文件夹授权都只发生在设备上。
+
+它从 1.0 的纯阅读器“墨笺”演进而来。2.0 更换了全新的名字与签名，并加入了所见即所得编辑、源码模式、
+本地写回和应用内检查更新。
+
+## 特性
+
+- **两种编辑模式**：所见即所得富文本与 Markdown 源码模式，一键切换；支持标题、粗体、斜体、删除线、
+  行内代码、链接、引用、无序 / 有序 / 任务列表、表格、分割线、撤销 / 重做。
+- **完整的渲染链路**：GitHub 风格表格、任务列表、脚注、链接、代码高亮、KaTeX 数学公式、Mermaid 图表（含全屏与缩放）。
+- **本地优先的文件体验**：通过系统文件选择器打开单个文件或授权整个文件夹；新建草稿、另存为、写回本地文档。
+  文件夹模式下自动列出子目录中的 Markdown 文档，并按相对路径加载本地图片。
+- **阅读工具**：目录大纲、正文内搜索与命中跳转、图片灯箱、阅读进度、快速回到顶部。
+- **克制的个性**：浅色 / 深色 / 跟随系统；六套预设主题色，还可通过色相、饱和度、明度或 HEX 自定义主题色；
+  正文字号 14–24 px；宋体 / 黑体两种正文风格。设置立即生效并自动保存。
+- **没有网络也能用**：除“检查更新”外，应用不会发起网络请求；WebView 层禁止加载外部脚本、样式、图片和字体。
+- **应用内更新**：手动或启动时检查 GitHub Releases，展示更新说明、下载安装包，安装前校验应用归属、版本号和签名证书。
+- **为平板和手机都做了适配**：横屏、平板宽屏自动切换为侧边栏布局，手机使用抽屉与底部弹层；桌面宽屏亦可预览 Web UI。
+
+## 界面预览
+
+| 阅读（浅色） | 阅读（深色） |
+| --- | --- |
+| ![浅色阅读视图](docs/screenshots/reader-light-top.png) | ![深色 Mermaid 图表](docs/screenshots/reader-dark-diagram.png) |
+
+| 所见即所得编辑 | 源码模式 |
+| --- | --- |
+| ![桌面所见即所得编辑器](docs/screenshots/editor-rich-light.png) | ![桌面 Markdown 源码模式](docs/screenshots/editor-source-light.png) |
+
+| 手机原生阅读 | 手机原生编辑器 | 更新弹窗 |
+| --- | --- | --- |
+| ![Android 原生阅读](docs/screenshots/android-reader.png) | ![Android 原生编辑器](docs/screenshots/editor-mobile.png) | ![更新面板](docs/screenshots/update-available.png) |
+
+> 说明：`update-available.png` 使用测试桥接模拟“发现 v2.1.0”的界面状态，用于展示更新流程的 UI；当前实际版本为
+> v2.0.0，是否可更新取决于仓库是否已发布更高版本的 Release。截图中的书目、文本均为演示内容。
+
+## 下载与安装
+
+- **随仓库附带的稳定版**：[`release/Quilldove-v2.0.0.apk`](release/Quilldove-v2.0.0.apk)
+- **最新 Release**：<https://github.com/Oscolligraph/quilldove/releases/latest>
+- **校验值**：见 [`release/SHA256SUMS.txt`](release/SHA256SUMS.txt)
+
+安装步骤：
+
+1. 把 APK 传到 Android 手机或平板（数据线、网盘、局域网传输均可），在文件管理器里点开并允许“安装未知应用”。
+2. 需要 **Android 8.0（API 26）或更高版本**。应用无原生依赖，手机与平板共用同一个包。
+3. **从墨笺 1.x 升级**：1.x 的签名文件已在早期清理中丢失，2.0 使用了一把全新的发布密钥，无法覆盖安装旧签名包。
+   请先备份微信 / 文件管理器中的文稿，卸载“墨笺”后再安装 Quilldove；重新授权一次文件夹即可。
+4. **从 Quilldove 2.0.0 起**：后续版本只要继续使用同一把发布密钥，就可以在应用内直接升级并保留本地文档、文件夹授权和设置。
+
+更细的安装、文件授权和常见问题见 [用户指南](docs/USER_GUIDE.md)。
+
+## 快速上手
+
+1. **直接读**：首页 →「打开文件」选择一个 `.md / .markdown / .mdown / .mkd` 文件。
+2. **读得更好**：在文件夹模式下打开文档，文中的相对路径图片会自动显示；右上角可打开目录、搜索、切换外观。
+3. **新建 / 编辑**：首页「新建 Markdown 文档」→ 直接输入 → 右上角「保存」→ 选择保存位置与文件名。
+   打开已授权文件夹中的文档后，编辑并保存会直接写回原文件。
+4. **换主题**：右上角 `Aa` → 外观（浅色 / 深色 / 跟随系统）、主题色、字号、字体，所有更改实时生效并保存。
+5. **检查更新**：侧边栏 / 抽屉底部「检查更新」。发布流程见 [更新与发版指南](docs/UPDATING_AND_RELEASING.md)。
+
+想先看看效果，可以把 [`examples/welcome`](examples/welcome) 整个文件夹复制到手机，然后在 Quilldove 中「打开文件夹」，
+里面是一篇可读、可编辑、带封面图、公式、任务列表和 Mermaid 图表的欢迎文档。
+
+## 隐私与权限
+
+| 权限 | 用途 |
+| --- | --- |
+| `INTERNET`、`ACCESS_NETWORK_STATE` | **仅**用于检查 GitHub Releases 与下载新版 APK；不加载远程资源，不上传内容 |
+| `REQUEST_INSTALL_PACKAGES` | 下载完成后交给 Android 系统安装器安装新版；首次会跳转系统授权页 |
+
+- **不申请存储权限**。文件与文件夹通过 Android Storage Access Framework（SAF）授权，应用只读取你选择的文件或目录。
+- 设置、最近打开记录与文件夹授权都保存在本机；文稿本体保留在你选择的位置，不做云端同步或遥测。
+- 自动检查更新默认开启，可在更新面板中关闭；关闭后只在你手动点击“检查更新”时访问 GitHub。
+- 安装包只接受来自 `https://api.github.com/repos/Oscolligraph/quilldove/releases/latest` 的官方 Release 资产，
+  校验包名、versionCode 与签名证书后才会调起安装器。详见 [隐私说明](docs/PRIVACY.md)。
+
+## 项目结构
+
+```text
+Quilldove开源发布包/
+├── README.md                     # 你正在读的文件
+├── LICENSE                       # MIT
+├── CHANGELOG.md                  # 版本变更记录
+├── VERSION                       # 当前版本号（2.0.0）
+├── app/src/main/
+│   ├── AndroidManifest.xml
+│   ├── assets/www/               # 原生 HTML/CSS/JS 界面与打包好的离线依赖、字体
+│   │   ├── index.html
+│   │   ├── css/{app,markdown,editor,kaTeX}.css
+│   │   ├── js/{app,editor,updater}.js
+│   │   ├── js/{vendor,mermaid.min}.js
+│   │   └── fonts/, css/fonts/
+│   ├── java/io/github/oscolligraph/quilldove/
+│   │   ├── MainActivity.java     # WebView 宿主、SAF 选择器、返回键与系统栏
+│   │   ├── AppStore.java         # 设置、最近记录、目录扫描、读写与文本解码
+│   │   ├── UpdateManager.java    # GitHub Releases 检查、下载与签名/版本校验
+│   │   └── UpdateFileProvider.java
+│   └── res/                      # 图标、主题、字符串
+├── scripts/
+│   ├── build-apk.sh              # 不依赖 Gradle 的可复现 APK 构建脚本
+│   └── add_dex.py
+├── tests/                        # Playwright 冒烟测试（模拟原生桥接）
+├── examples/welcome/             # 可直接打开 / 编辑的示例文档
+├── docs/                         # 用户指南、发版指南、架构、隐私、截图
+├── release/                      # 当前可安装 APK 与 SHA256
+└── .github/                      # CI 工作流、Issue / PR 模板
+```
+
+更详细的模块、桥接协议与安全边界见 [架构说明](docs/ARCHITECTURE.md)。
+
+## 从源码构建
+
+项目**不使用 Gradle**，而是直接调用 Android SDK 的 `aapt2`、`javac`、`d8`、`zipalign`、`apksigner` 完成构建，
+因此不需要 Android Studio，也不需要下载庞大的 Gradle 依赖。既可在本地复现官方包，也可用于 CI。
+
+需要：
+
+- JDK 17
+- Android SDK：`platforms;android-35` 与 `build-tools;35.0.0`
+- Python 3（仅用标准库）
+- Bash（Linux / macOS；Windows 使用 Git Bash 或 WSL）
+
+```bash
+# 无签名构建（输出 release/Quilldove-v2.0.0-unsigned.apk，仅供检查）
+export ANDROID_HOME="$HOME/Android/Sdk"
+export JAVA_HOME=/path/to/jdk-17
+bash scripts/build-apk.sh
+
+# 用发布密钥签名（输出 release/Quilldove-v2.0.0.apk）
+export QUILLDOVE_KEYSTORE=/secure/path/quilldove-release.p12
+export QUILLDOVE_KS_PASS_FILE=/secure/path/keystore-pass.txt   # 只有密码的文本文件
+export QUILLDOVE_KEY_ALIAS=quilldove                           # 默认值，可省略
+bash scripts/build-apk.sh
+```
+
+Windows 上如果仓库路径包含中文，请额外把 `BUILD_DIR` 指向一个英文短路径（例如 `C:/Temp/quilldove-build`），
+并在 Git Bash 中执行。`scripts/build-apk.sh` 支持通过 `VERSION` / `VERSION_CODE` 覆盖版本号；默认从根目录的
+[`VERSION`](VERSION) 读取。
+
+签名密钥的管理、发布新版本、让旧版应用顺利升级的完整清单见 [更新与发版指南](docs/UPDATING_AND_RELEASING.md)。
+不想在本地配置环境，也可以把仓库推到 GitHub 后直接在 Actions 页面下载 CI 构建产物（CI 产物使用一次性测试密钥签名，
+**不能**用于覆盖用户已安装的正式版）。
+
+## 测试
+
+```bash
+cd tests
+npm ci
+npm test
+```
+
+`tests/smoke.mjs` 会启动一个本地静态服务器与无头系统浏览器（自动寻找 Edge / Chrome；也可用 `BROWSER_PATH` 指定），
+通过模拟的 Android 桥接跑完 19 项桌面 + 手机视口检查：阅读渲染、任务 / 公式 / Mermaid 往返、搜索、目录、主题、
+更新面板状态机、未保存提示、另存为、失败重试、移动端无横向溢出等。截图输出到 `tests/artifacts/`。
+
+原生层在 Android 15 手机（1080×2400）与平板（2560×1600）模拟器上做过手工验证，包括：SAF 打开 / 保存文件、
+本地图片与 Mermaid 渲染、深浅主题、自定义 HEX 主题色、应用强制停止后设置与文件夹授权保留、旋转屏、
+系统返回键链路、分享文本 Intent、原生新建 → 保存 → 再次编辑写回、更新面板访问 GitHub API。
+这里没有声称经过所有厂商真机的测试；不同系统对 SAF、状态栏和安装授权的具体表现可能略有差异。
+
+## 发布到 GitHub
+
+仓库已经按“推到 GitHub 即可用”的方式整理好：许可证、Issue / PR 模板、Actions、构建脚本、截图与发版文档齐备。
+第一次发布请照着 [GitHub 发布操作手册](docs/GITHUB_PUBLISH.md) 逐步操作：先上传仓库，再发布 `v2.0.0` Release
+并附上正式 APK。发布第一个 Release 后，记得在
+[更新与发版指南](docs/UPDATING_AND_RELEASING.md) 中完成一次真实更新验证。
+
+## 技术栈与致谢
+
+- Android 原生：Java、WebView、Storage Access Framework、原生 HTTPS 下载实现（`HttpURLConnection`）
+- Web 界面：原生 HTML / CSS / JavaScript；自研轻量 `contenteditable` 富文本内核与 Markdown 双向转换；
+  渲染基于 markdown-it、highlight.js、KaTeX、Mermaid、DOMPurify
+- 字体：随包附带的开源中文字体与等宽字体（见 THIRD_PARTY_NOTICES.md）
+- 完整第三方组件与许可证说明：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+
+## 贡献与安全
+
+欢迎提交 Issue 和 Pull Request，请先阅读 [贡献指南](CONTRIBUTING.md)。安全相关问题请按 [安全策略](SECURITY.md) 私下报告。
+
+## 许可证
+
+[MIT License](LICENSE) © 2026 Oscolligraph
