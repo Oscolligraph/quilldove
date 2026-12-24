@@ -13,9 +13,8 @@
 
 [下载最新版](https://github.com/Oscolligraph/quilldove/releases/latest) ·
 [用户指南](docs/USER_GUIDE.md) ·
-[更新与发版](docs/UPDATING_AND_RELEASING.md) ·
-[GitHub 发布手册](docs/GITHUB_PUBLISH.md) ·
-[架构说明](docs/ARCHITECTURE.md)
+[架构说明](docs/ARCHITECTURE.md) ·
+[隐私说明](docs/PRIVACY.md)
 
 </div>
 
@@ -42,7 +41,7 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
   正文字号 14–24 px；宋体 / 黑体两种正文风格。设置立即生效并自动保存。
 - **没有网络也能用**：除“检查更新”外，应用不会发起网络请求；WebView 层禁止加载外部脚本、样式、图片和字体。
 - **应用内更新**：手动或启动时检查 GitHub Releases，展示更新说明、下载安装包，安装前校验应用归属、版本号和签名证书。
-- **为平板和手机都做了适配**：横屏、平板宽屏自动切换为侧边栏布局，手机使用抽屉与底部弹层；桌面宽屏亦可预览 Web UI。
+- **为平板和手机都做了适配**：横屏、平板宽屏自动切换为侧边栏布局，手机使用抽屉与底部弹层。
 
 ## 界面预览
 
@@ -63,9 +62,8 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 
 ## 下载与安装
 
-- **随仓库附带的稳定版**：[`release/Quilldove-v2.0.0.apk`](release/Quilldove-v2.0.0.apk)
-- **最新 Release**：<https://github.com/Oscolligraph/quilldove/releases/latest>
-- **校验值**：见 [`release/SHA256SUMS.txt`](release/SHA256SUMS.txt)
+正式版 APK 仅通过 **GitHub Releases** 分发：<https://github.com/Oscolligraph/quilldove/releases/latest>。
+仓库不提交 APK；下载后可用 [`release/SHA256SUMS.txt`](release/SHA256SUMS.txt) 核对当前版本的 SHA-256。若 Releases 中暂时没有正式版，可从下文「从源码构建」自行构建。
 
 安装步骤：
 
@@ -84,7 +82,7 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 3. **新建 / 编辑**：首页「新建 Markdown 文档」→ 直接输入 → 右上角「保存」→ 选择保存位置与文件名。
    打开已授权文件夹中的文档后，编辑并保存会直接写回原文件。
 4. **换主题**：右上角 `Aa` → 外观（浅色 / 深色 / 跟随系统）、主题色、字号、字体，所有更改实时生效并保存。
-5. **检查更新**：侧边栏 / 抽屉底部「检查更新」。发布流程见 [更新与发版指南](docs/UPDATING_AND_RELEASING.md)。
+5. **检查更新**：侧边栏 / 抽屉底部「检查更新」。
 
 想先看看效果，可以把 [`examples/welcome`](examples/welcome) 整个文件夹复制到手机，然后在 Quilldove 中「打开文件夹」，
 里面是一篇可读、可编辑、带封面图、公式、任务列表和 Mermaid 图表的欢迎文档。
@@ -129,8 +127,8 @@ Quilldove开源发布包/
 │   └── add_dex.py
 ├── tests/                        # Playwright 冒烟测试（模拟原生桥接）
 ├── examples/welcome/             # 可直接打开 / 编辑的示例文档
-├── docs/                         # 用户指南、发版指南、架构、隐私、截图
-├── release/                      # 当前可安装 APK 与 SHA256
+├── docs/                         # 用户指南、架构说明、隐私说明、界面截图
+├── release/                      # 版本校验值（APK 通过 Releases 分发）
 └── .github/                      # CI 工作流、Issue / PR 模板
 ```
 
@@ -165,8 +163,7 @@ Windows 上如果仓库路径包含中文，请额外把 `BUILD_DIR` 指向一�
 并在 Git Bash 中执行。`scripts/build-apk.sh` 支持通过 `VERSION` / `VERSION_CODE` 覆盖版本号；默认从根目录的
 [`VERSION`](VERSION) 读取。
 
-签名密钥的管理、发布新版本、让旧版应用顺利升级的完整清单见 [更新与发版指南](docs/UPDATING_AND_RELEASING.md)。
-不想在本地配置环境，也可以把仓库推到 GitHub 后直接在 Actions 页面下载 CI 构建产物（CI 产物使用一次性测试密钥签名，
+在本地构建时请妥善保管签名密钥，不要把它或密码提交到仓库。不想在本地配置环境，也可以把仓库推到 GitHub 后在 Actions 页面下载 CI 构建产物（CI 产物使用一次性测试密钥签名，
 **不能**用于覆盖用户已安装的正式版）。
 
 ## 测试
@@ -185,13 +182,6 @@ npm test
 本地图片与 Mermaid 渲染、深浅主题、自定义 HEX 主题色、应用强制停止后设置与文件夹授权保留、旋转屏、
 系统返回键链路、分享文本 Intent、原生新建 → 保存 → 再次编辑写回、更新面板访问 GitHub API。
 这里没有声称经过所有厂商真机的测试；不同系统对 SAF、状态栏和安装授权的具体表现可能略有差异。
-
-## 发布到 GitHub
-
-仓库已经按“推到 GitHub 即可用”的方式整理好：许可证、Issue / PR 模板、Actions、构建脚本、截图与发版文档齐备。
-第一次发布请照着 [GitHub 发布操作手册](docs/GITHUB_PUBLISH.md) 逐步操作：先上传仓库，再发布 `v2.0.0` Release
-并附上正式 APK。发布第一个 Release 后，记得在
-[更新与发版指南](docs/UPDATING_AND_RELEASING.md) 中完成一次真实更新验证。
 
 ## 技术栈与致谢
 

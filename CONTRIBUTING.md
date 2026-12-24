@@ -20,7 +20,7 @@ npm test
 bash scripts/build-apk.sh
 ```
 
-具体环境变量和签名构建方式见 [更新与发版指南](docs/UPDATING_AND_RELEASING.md)；模块与桥接协议见 [架构说明](docs/ARCHITECTURE.md)。
+具体环境变量和签名构建方式见 [从源码构建](README.md#从源码构建)；模块与桥接协议见 [架构说明](docs/ARCHITECTURE.md)。
 
 ## 提交改动
 

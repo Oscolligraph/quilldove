@@ -157,7 +157,7 @@ Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentD
 
 ## 3. 构建与打包
 
-- 不用 Gradle：`scripts/build-apk.sh` 直接调用 Android SDK 的 `aapt2`、`d8`、`zipalign`、`apksigner` 与 JDK `javac`；`scripts/add_dex.py` 把 `classes.dex` 写入 APK zip；签名证书校验见 `UPDATING_AND_RELEASING.md`。
+- 不用 Gradle：`scripts/build-apk.sh` 直接调用 Android SDK 的 `aapt2`、`d8`、`zipalign`、`apksigner` 与 JDK `javac`；`scripts/add_dex.py` 把 `classes.dex` 写入 APK zip；更新包的签名证书校验逻辑见 `UpdateManager.java`。
 - `AndroidManifest.xml`：`minSdkVersion 26`、`targetSdkVersion 34`、`versionCode` / `versionName` 由构建参数注入（脚本根据 `VERSION` 计算）；包名 `io.github.oscolligraph.quilldove`；权限为 `INTERNET`、`ACCESS_NETWORK_STATE`（仅更新检查/下载）与 `REQUEST_INSTALL_PACKAGES`（安装应用内更新）；`usesCleartextTraffic="false"`、`allowBackup="false"`；`UpdateFileProvider` 用 `android:exported="false"`、`grantUriPermissions="true"`；主 Activity `exported=true`、`launchMode="singleTask"`，带 `VIEW`（content markdown 等）和 `SEND`（text/plain）intent-filter。
 - 资源：自适应图标 `mipmap-anydpi-v26` 与 `mipmap-anydpi-v33`（monochrome），manifest 中 `android:icon`/`roundIcon`；明暗主题资源仅用于启动窗口背景。
 - 测试：`tests/smoke.mjs` 用 Node + Playwright-Core 驱动系统 Edge/Chrome，本地静态 HTTP 服务器加载仓库内 `app/src/main/assets/www`，注入模拟的 `window.Android` 与 `window.__bridge.receive`，覆盖首页 / 更新状态机 / 阅读 / 编辑 / 保存 / 主题 / 移动端布局。

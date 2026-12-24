@@ -1,12 +1,12 @@
 # Quilldove 用户指南
 
-这份指南面向直接使用 APK 的读者，覆盖安装、阅读、编辑、保存、主题、更新与常见问题。开发与发版内容请看仓库根目录的
-[README](../README.md) 和 [更新与发版指南](UPDATING_AND_RELEASING.md)。
+这份指南面向直接使用 APK 的读者，覆盖安装、阅读、编辑、保存、主题、更新与常见问题。项目介绍与从源码构建请看仓库根目录的
+[README](../README.md)。
 
 ## 1. 安装与首次打开
 
 - **系统要求**：Android 8.0（API 26）或更高版本。手机、平板共用同一个 APK，支持竖屏和横屏。
-- **安装**：打开 [`release/Quilldove-v2.0.0.apk`](../release/Quilldove-v2.0.0.apk)（或 GitHub Releases 的最新版），
+- **安装**：从 [GitHub Releases](https://github.com/Oscolligraph/quilldove/releases/latest) 下载最新版 APK（也可用 [`SHA256SUMS.txt`](../release/SHA256SUMS.txt) 核对校验值），
   按系统提示允许当前文件管理器 / 浏览器“安装未知应用”。首次安装无需任何应用内账号或联网。
 - **从墨笺 1.x 换到 Quilldove 2.x**：因为签名证书更换，系统不允许直接覆盖安装。先备份文稿，卸载旧版“墨笺”，再安装 Quilldove。
   文稿不会因卸载而删除（它们在共享存储或你的文件夹里），但旧版的文件夹授权会清空，需要重新点一次「打开文件夹」。
