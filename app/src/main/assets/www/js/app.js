@@ -8,7 +8,7 @@
 
   const NATIVE = !!(window.Android && typeof window.Android.getBootstrap === 'function');
   const APP_TITLE = 'Quilldove';
-  const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.2.0';
   const THEME_STORAGE = 'quilldove_settings';
   const WELCOME_STORAGE = 'quilldove_welcomed';
 
@@ -71,6 +71,7 @@
   let els = {};
   let md = null;
   let purify = null;
+  let markdownEngine = null;
   let persistTimer = 0;
   let toastTimer = 0;
   let scrollRaf = 0;
@@ -112,7 +113,8 @@
     diagram: { open: false, zoom: 1, baseWidth: 360, svg: null, originalWidth: 0 },
     autoCheck: true,
     editorReturnView: 'home',
-    lastThemeKey: ''
+    lastThemeKey: '',
+    moreOpen: false
   };
 
   // ---------------------------------------------------------------------------
@@ -656,6 +658,25 @@
     state.overlays.drawer = false;
   }
 
+  function closeReaderMore() {
+    if (!els.readerMoreMenu || !state.moreOpen) return;
+    els.readerMoreMenu.hidden = true;
+    if (els.moreBtn) els.moreBtn.setAttribute('aria-expanded', 'false');
+    state.moreOpen = false;
+  }
+
+  function toggleReaderMore() {
+    if (state.view !== 'reader' || !els.readerMoreMenu || !els.moreBtn) return;
+    const next = !state.moreOpen;
+    els.readerMoreMenu.hidden = !next;
+    els.moreBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    state.moreOpen = next;
+    if (next) {
+      const first = els.readerMoreMenu.querySelector('[role="menuitem"]');
+      if (first) { try { first.focus(); } catch (err) { /* ignore */ } }
+    }
+  }
+
   function openConfirm(opts) {
     if (!els.confirmOverlay) return;
     state.confirmAction = typeof opts.onConfirm === 'function' ? opts.onConfirm : null;
@@ -1008,93 +1029,21 @@
   // ---------------------------------------------------------------------------
 
   function initMarkdown() {
-    if (!window.markdownit) throw new Error('Markdown engine is missing');
-    purify = window.DOMPurify || null;
-    md = window.markdownit({ html: true, linkify: true, breaks: false, typographer: false });
-    if (typeof window.markdownitFootnote === 'function') md.use(window.markdownitFootnote);
-    if (typeof window.markdownitTaskLists === 'function') md.use(window.markdownitTaskLists, { enabled: false, label: false, labelAfter: false });
-    if (typeof window.markdownitEmojiFull === 'function') md.use(window.markdownitEmojiFull);
-    if (typeof window.markdownitKatex === 'function') {
-      md.use(window.markdownitKatex, { blockClass: 'math-block', throwOnError: false, strict: 'ignore', errorColor: '#c84b31' });
-    }
-
-    md.renderer.rules.fence = function (tokens, idx) {
-      const token = tokens[idx];
-      const info = String(token.info || '').trim();
-      const lang = info.split(/\s+/)[0] || '';
-      const raw = String(token.content || '').replace(/\n$/, '');
-      if (lang.toLowerCase() === 'mermaid') {
-        return '<pre class="md-mermaid-pre"><code>' + escapeHtml(raw) + '</code></pre>\n';
-      }
-      let highlighted;
-      let known = false;
-      if (lang && window.hljs && window.hljs.getLanguage && window.hljs.getLanguage(lang)) {
-        try {
-          highlighted = window.hljs.highlight(raw, { language: lang, ignoreIllegals: true }).value;
-          known = true;
-        } catch (err) {
-          highlighted = escapeHtml(raw);
-        }
-      } else {
-        highlighted = escapeHtml(raw);
-      }
-      const label = escapeHtml(lang || 'TEXT');
-      const langAttr = escapeHtml(lang.toLowerCase());
-      return '<pre class="md-code-pre" data-lang="' + label + '"><code class="hljs' +
-        (known ? ' language-' + langAttr : '') + '">' + highlighted + '</code></pre>\n';
-    };
-
-    md.renderer.rules.code_block = function (tokens, idx) {
-      const raw = String(tokens[idx].content || '').replace(/\n$/, '');
-      return '<pre class="md-code-pre" data-lang="TEXT"><code class="hljs">' + escapeHtml(raw) + '</code></pre>\n';
-    };
+    markdownEngine = window.QuilldoveRenderCore.createMarkdownEngine({ taskCheckIcon: function () { return iconSvg('i-check'); } });
+    md = markdownEngine.md;
+    purify = markdownEngine.purify;
   }
 
   function preprocessMarkdown(raw) {
-    let text = String(raw || '');
-    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
-    text = text.replace(/\r\n?/g, '\n');
-    // YAML front matter is metadata, not reading content.
-    const m = text.match(/^---[ \t]*\n([\s\S]*?)\n(?:---|\.\.\.)[ \t]*(?:\n|$)/);
-    if (m) {
-      // Only treat a leading block as front matter when it looks like key/value metadata.
-      const firstLines = m[1].split('\n').slice(0, 5);
-      if (firstLines.some((line) => /^[A-Za-z0-9_.-]+\s*:/.test(line))) {
-        text = text.slice(m[0].length);
-      }
-    }
-    return text;
+    return markdownEngine.preprocessMarkdown(raw);
   }
 
   function sanitizeMarkdownHtml(html) {
-    if (!purify || typeof purify.sanitize !== 'function') return html;
-    return purify.sanitize(html, {
-      USE_PROFILES: { html: true, mathMl: true },
-      FORBID_TAGS: ['style', 'script', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'form', 'textarea', 'select', 'option', 'optgroup', 'button', 'link', 'meta', 'base', 'template', 'dialog', 'video', 'audio', 'source', 'track', 'canvas', 'svg', 'foreignObject', 'marquee', 'portal'],
-      FORBID_ATTR: ['srcdoc', 'formaction', 'action', 'background', 'srcset', 'sizes'],
-      ALLOW_DATA_ATTR: true,
-      ALLOW_UNKNOWN_PROTOCOLS: false
-    });
+    return markdownEngine.sanitizeMarkdownHtml(html);
   }
 
   function cleanStylesAndAttributes(root) {
-    root.querySelectorAll('[style]').forEach((node) => {
-      const keep = !!node.closest('.katex, .katex-display');
-      const value = node.getAttribute('style') || '';
-      if (!keep || /url\s*\(|@import|expression\s*\(|behavior\s*:/i.test(value)) node.removeAttribute('style');
-    });
-    root.querySelectorAll('[srcset], [sizes]').forEach((node) => {
-      node.removeAttribute('srcset');
-      node.removeAttribute('sizes');
-    });
-    root.querySelectorAll('input').forEach((input) => {
-      const taskItem = input.closest('li.task-list-item');
-      if (!taskItem || input.type !== 'checkbox') { input.remove(); return; }
-      const box = el('span', 'task-checkbox' + (input.checked ? ' checked' : ''));
-      box.setAttribute('aria-hidden', 'true');
-      box.appendChild(iconSvg('i-check'));
-      input.replaceWith(box);
-    });
+    markdownEngine.cleanStylesAndAttributes(root);
   }
 
   function makeMermaidBlock(source) {
@@ -1651,6 +1600,7 @@
       // individual opening code controls readerView.scrollTop
       updateReaderScrollUI();
     }
+    closeReaderMore();
     closeDrawer();
     updateTopbar();
     renderSidebar();
@@ -2422,6 +2372,10 @@
     if (window.QuilldoveUpdater && typeof window.QuilldoveUpdater.handleBack === 'function') {
       try { if (window.QuilldoveUpdater.handleBack() === true) return 'handled'; } catch (err) { console.error('updater back failed', err); }
     }
+    if (window.QuilldoveExportUI && typeof window.QuilldoveExportUI.handleBack === 'function') {
+      try { if (window.QuilldoveExportUI.handleBack() === true) return 'handled'; } catch (err) { console.error('export back failed', err); }
+    }
+    if (state.moreOpen) { closeReaderMore(); return 'handled'; }
     if (state.overlays.confirm) { closeConfirm(); return 'handled'; }
     if (state.overlays.lightbox) { closeLightbox(); return 'handled'; }
     if (state.overlays.diagram) { closeDiagram(); return 'handled'; }
@@ -2484,6 +2438,13 @@
       }
       case 'open-appearance':
         openAppearance();
+        break;
+      case 'toggle-reader-more':
+        toggleReaderMore();
+        break;
+      case 'open-export':
+        closeReaderMore();
+        if (window.QuilldoveExportUI && typeof window.QuilldoveExportUI.open === 'function') window.QuilldoveExportUI.open();
         break;
       case 'close-sheet':
         closeAppearance();
@@ -2598,6 +2559,10 @@
         if (window.QuilldoveEditor && typeof window.QuilldoveEditor.onNativeEvent === 'function') window.QuilldoveEditor.onNativeEvent(evt);
         return;
       }
+      if (evt.type === 'exportResult') {
+        if (window.QuilldoveExportUI && typeof window.QuilldoveExportUI.onNativeEvent === 'function') window.QuilldoveExportUI.onNativeEvent(evt);
+        return;
+      }
       if (evt.type === 'document') {
         hideLoadingAfterEvent();
         const returnView = state.pendingOpenReturn === 'folder' ? 'folder' : 'home';
@@ -2665,6 +2630,9 @@
 
   function bindEvents() {
     document.addEventListener('click', function (event) {
+      if (state.moreOpen && !(event.target.closest && (event.target.closest('#readerMoreMenu') || event.target.closest('#moreBtn')))) {
+        closeReaderMore();
+      }
       const actionEl = event.target.closest ? event.target.closest('[data-action]') : null;
       if (!actionEl) return;
       handleAction(actionEl);
@@ -2796,6 +2764,7 @@
     els = {
       sidebar: $('sidebar'), drawerScrim: $('drawerScrim'), topbarTitle: $('topbarTitle'), topbarEyebrow: $('topbarEyebrow'),
       menuBtn: $('menuBtn'), backBtn: $('backBtn'), themeBtn: $('themeBtn'), appearanceBtn: $('appearanceBtn'),
+      moreBtn: $('moreBtn'), readerMoreMenu: $('readerMoreMenu'),
       outlineBtn: $('outlineBtn'), searchBtn: $('searchBtn'), progressTrack: $('progressTrack'), progressFill: $('progressFill'),
       homeView: $('homeView'), folderView: $('folderView'), readerView: $('readerView'),
       recentsSection: $('recentsSection'), foldersSection: $('foldersSection'), welcomeCard: $('welcomeCard'),
@@ -2881,6 +2850,9 @@
       applySavedDocument: applySavedDocument,
       setAutoCheck: function (enabled) { state.autoCheck = !!enabled; }
     };
+    if (window.QuilldoveExportUI && typeof window.QuilldoveExportUI.init === 'function') {
+      try { window.QuilldoveExportUI.init(window.__quilldove); } catch (err) { console.error('export ui init failed', err); }
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

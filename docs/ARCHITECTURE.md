@@ -1,6 +1,6 @@
 # 架构说明
 
-Quilldove 2.0.0 是一个 **Android 原生外壳 + 完全本地加载的 Web UI**。它没有服务端，也没有运行时下载网页资源的逻辑；所有渲染库、字体、脚本都在 APK 内。
+Quilldove 2.2.0 是一个 **Android 原生外壳 + 完全本地加载的 Web UI**。它没有服务端，也没有运行时下载网页资源的逻辑；所有渲染库、字体、脚本都在 APK 内。
 
 ```
 app/src/main/
@@ -9,20 +9,28 @@ app/src/main/
 │   ├── MainActivity.java        Activity、WebView、JS Bridge、文件选择器、Intent、系统栏
 │   ├── AppStore.java            SAF 访问、书架扫描、读写、设置与最近记录
 │   ├── UpdateManager.java       GitHub Releases 检查、下载、校验、安装 Intent
+│   ├── ExportManager.java       独立导出 WebView、安全分页、切片取像素、流式 PNG、相册保存（Android 8/9 回退 SAF）与生命周期
+│   ├── PngStreamEncoder.java    不持有整张长图的分块 RGB PNG 流式编码器
+│   ├── PngValidator.java        校验导出 PNG 的签名、尺寸、块 CRC 与结束块
 │   └── UpdateFileProvider.java  只读暴露已下载 APK 的 ContentProvider
 ├── res/                         values + 各 API 级别的 adaptive icon
 └── assets/www/
     ├── index.html               单页骨架、SVG 图标、阅读/更新面板
-    ├── css/app.css              设计 token、布局、阅读、外观面板、更新面板
+    ├── export.html              长图导出专用离线排版页
+    ├── css/app.css              设计 token、布局、阅读、外观面板、更新面板、导出面板
     ├── css/markdown.css         Markdown 正文排版、代码、表格、Mermaid、KaTeX
     ├── css/editor.css           全屏编辑器、工具栏、弹窗、更近面板
+    ├── css/export.css           固定 1080 px 的纸白 / 当前外观导出排版与审计样式
     ├── css/katex.min.css + css/fonts/
     ├── fonts/                   Noto Serif SC 分片、JetBrains Mono 分片、fonts.css
     ├── js/vendor.js             markdown-it、插件、highlight.js、KaTeX、DOMPurify（打包产物）
     ├── js/mermaid.min.js        Mermaid
+    ├── js/render-core.js        阅读页与导出页共用的 Markdown 清洗 / 渲染规则
     ├── js/app.js                主应用：状态、路由/视图、渲染、阅读、搜索、目录、外观、桥接
     ├── js/editor.js             自研 contenteditable 富文本 ↔ Markdown 编辑器
-    └── js/updater.js            更新面板状态机
+    ├── js/updater.js            更新面板状态机
+    ├── js/export.js             导出页：排版、等字体 / 图表、预检、缩放与切片取景
+    └── js/export-ui.js          阅读页导出面板：样式选项、预检确认、进度与结果提示
 ```
 
 ## 1. 原生层
@@ -44,6 +52,10 @@ app/src/main/
   - `saveDocumentAs`：同样走 `CREATE_DOCUMENT`；成功写完后发送 `saveResult(ok=true)`，并更新编辑器当前文档。
   - `saveDocument`：用当前文档已有的可写 URI 或已授权文件夹树新建 / 写回文档；失败时发 `saveResult(ok=false,message)`，不关闭编辑器。
   - `createInFolder`：在已授权、可写的树根节点写入新文档；重名时自动选取带序号的新名称，成功后发 `editDocument`。
+- 长图导出：持有 `ExportManager`，由 `Bridge.startExport(payloadJson)` 接到主线程启动；Android 10+ 使用 MediaStore 直接写入
+  `Pictures/Quilldove`。Android 8/9 只有单张，仍通过 `REQ_EXPORT_SAVE` 的 `ACTION_CREATE_DOCUMENT` 交回
+  `ExportManager.onSavePickerResult(uri)`。`onPause`、按返回、旋转（`onConfigurationChanged`）或销毁时取消进行中的导出并清理
+  临时文件；旧系统保存选择器打开期间单独处理，以免把正常的系统选择当成切后台。
 - 对外 Intent：
   - `ACTION_VIEW`（`content://` Markdown 文本文件）→ `AppStore.openUri`，可作为只读文档打开；
   - `ACTION_SEND`（`text/plain`）→ 取 `EXTRA_TEXT` 作为 `分享的文本`，仅存在内存的最近列表，不自动写文件。
@@ -88,14 +100,15 @@ app/src/main/
 
 ### 2.1 `app.js`
 
-没有前端框架或构建步骤；纯 IIFE，使用 `vendor.js` 的全局对象：`window.markdownit`、`window.DOMPurify`、`window.hljs`、`window.renderMathInElement` 等。主要职责：
+没有前端框架或构建步骤；纯 IIFE，使用 `vendor.js` 及共享的 `js/render-core.js`：`window.QuilldoveRenderCore.createMarkdownEngine()`
+统一 Markdown-it 配置、DOMPurify 清洗、highlight.js、KaTeX、任务列表与 Mermaid 预处理规则，避免阅读页与导出页的 HTML 清理要求分叉。主要职责：
 
 - **状态**：`state = { view, bootstrap, settings, currentDoc, currentFolder, docEntries, recent, outline, search, ... }`；`theme` 的解析（浅/深/系统）、强调色变量注入、字号与字体应用；`window.__quilldove` 暴露 `state / version / getSettings / openDocument / receive / handleBack / readingUnits / toast / escapeHtml / resolveRelativePath / dirnameOf / formatBytes / displayTitle / stripExt / isMarkdownName / prepareForEditor / applySavedDocument / setAutoCheck` 供 `editor.js`、`updater.js` 和测试使用；`editor.js` 与 `updater.js` 分别注册 `window.QuilldoveEditor` 与 `window.QuilldoveUpdater`。
 - **渲染**：`renderMarkdown(markdown)`（front matter、Markdown-It 配置/插件、HTML 清理、highlight.js、KaTeX、任务列表、Mermaid 预处理）；`renderReader()` 渲染标题区和正文并异步完成 Mermaid；阅读布局的标题、目录、搜索、进度条均在本地完成。
 - **安全**：Markdown HTML 用 DOMPurify 清理；禁止在页面中加载远程图片（替换为离线占位卡片）、拦截非白名单链接；Mermaid 在本地渲染，原始代码块转义显示；`openRelativeDoc/Asset` 经过原生路径校验，不能越过已授权文件夹。
 - **图片**：相对路径结合当前文档目录解析，通过 `Android.loadImageData(folderId, relativePath)` 取得 data URL；失败按原因显示占位；点击已显示图片打开灯箱。
 - **搜索 / 目录**：DOM 文本节点包裹 `<mark class="md-search-hit">` 并滚动；目录从标题元素生成，滚动高亮当前条目。
-- **桥接事件**：`window.__bridge.receive(json)` 处理 `document`、`error`、`folder`、`folderPicked`、`editDocument`、`saveResult`、`pickerCancelled`、`update`；另兼容直接带 settings/folders/recents 的 bootstrap 对象。
+- **桥接事件**：`window.__bridge.receive(json)` 处理 `document`、`error`、`folder`、`folderPicked`、`editDocument`、`saveResult`、`pickerCancelled`、`update`、`exportResult`；另兼容直接带 settings/folders/recents 的 bootstrap 对象。`exportResult` 转给 `window.QuilldoveExportUI.onNativeEvent()`。
 - **页面启动**：`DOMContentLoaded → Android.onPageReady()`（触发冷启动 Intent / 启动时自动检查更新）。在普通浏览器中没有原生 `Android` 对象，页面不会连接原生能力；自动测试由 `tests/smoke.mjs` 在页面加载前注入一个模拟的 `window.Android` 桥接。
 
 ### 2.2 `editor.js`
@@ -146,26 +159,64 @@ app/src/main/
 | `copyText(text)` | 通过 Android ClipboardManager 写纯文本 |
 | `removeFolder(folderId)` / `clearRecents()` | 只撤销书架记录 / 清空最近，不删除用户磁盘文件；完成后返回 bootstrap |
 | `setAutoCheck(enabled)` / `checkForUpdates()` / `checkForUpdatesAuto()` / `downloadUpdate()` / `cancelUpdateDownload()` / `installUpdate()` | 更新管理器控制；结果通过 `update` 事件（`type:'update', stage, ...`）回到 JS |
+| `startExport(payloadJson)` | 以当前文档快照启动一次长图导出；通过原生 `exportResult` 事件通知完成、取消或失败（详见 2.5） |
 
 Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentData` 含 `title/name/markdown/folderId/folderName/relativePath/pathLabel/source/key/uriString/fragment/size/modified/writable`。
 
-### 2.5 视图切换与返回栈
+### 2.5 长图导出
+
+导出不是截屏，而是为最终 PNG 重新排版。流程横跨 `export-ui.js`、`ExportManager.java`、`export.js` 与 `PngStreamEncoder.java`：
+
+1. **面板与快照**：阅读页更多菜单 → `export-ui.js` 打开底部弹层（宽屏居中），默认「纸白高清」，也可「沿用当前外观」。
+   点击生成时整理 `{title, markdown, style, effectiveTheme, tokens, settings, allowMermaidFallback}`；在线图片、读取失败的本地图片、
+   失败的 Mermaid 先用预检清单警告，用户确认后才在快照中允许占位 / 源码回退。面板通过 `Android.startExport()` 交给原生，
+   期间禁用重复提交，可取消；结果回到 `exportResult` 更新成功张数 / 宽高 / 合计大小或错误提示。Android 10+ 按钮为
+   「生成并存入相册」，无需再选择保存位置；面板说明超长会自动分为多张。
+2. **隔离排版**：`ExportManager` 在主界面根容器上叠加新的本地 `WebView`（同时隐藏原阅读页绘制、挡住其操作），只放行本地导出资产与受控的
+   data/blob/about 请求，导航全部拦截，不继承用户阅读 DOM。`export.html/css/export.js` 用共享 `render-core.js` 重新生成正文，
+   等字体、本地图片、KaTeX/Mermaid 完成；`allowMermaidFallback=false` 时任何图表渲染失败都中止，确认后才显示源码。
+   导出前用 `markLongInlineCode()` 把版心内放不下的行内代码节点包成普通换行的连续圆角底纹（保留色彩、圆角、字体与字号，不缩小），
+   随后审计横向溢出、未完成图表与空文档；溢出或失败通过桥接报错，不产生图片。
+3. **最终像素、安全分页与切片**：`export.css` 以 1080 设计 px 版心排版（正文 38 px、代码 32 px），导出页先量出未缩放的设计高度
+   （1 设计 px = 最终 1 px）。高度 ≤ 30000 px 时只有一页；更高时 `planPages()` 计算最少页数（单次最多 20 页），用
+   `collectForbiddenCuts()` 找出所有正文行、行内代码、公式、图表、图片、表格行等实际字形范围并加上 8 个设计 px 安全垫，
+   再在允许的空白间隙中选择尽量均衡的分页点；每页 1–30000 px，相邻页首尾相接、不重不漏。找不到安全切线（单个不可分割块超过
+   30000 px）或超过 20 页时明确报错而不裁切。分页计划随 `report` 交原生校验（起点连续、每页高度与总高一致、数量 ≤ 20）。
+   页面切好后按 `zoom = 1 / devicePixelRatio` 缩放到 WebView 视口并复核宽度；原生逐页把视口高设为 2048 px 的切片
+   （最后一块按剩余高度），以软件图层 `draw(Canvas)` 取当前滚动位置的 1080 × 2048 位图；末尾不足整块用滚动偏移与平移补齐，
+   因此不依赖屏幕密度、屏幕实际宽度或整屏截图。
+4. **流式 PNG 与校验**：每页每块位图在单个 IO 线程取出 RGB，交给 `PngStreamEncoder` 写进该页 PNG 的 zlib 流（不透明真彩色、
+   filter None、IDAT 分块落盘，结束时写 IEND），内存只保留当前块与编码缓冲。`PngValidator` 再独立校验 PNG 签名、IHDR 尺寸、
+   IDAT/IEND 结构、块 CRC 与标准 BitmapFactory 边界；每页一个私有缓存临时文件，全部校验成功后进入保存。
+5. **相册保存与清理**：Android 10+ 销毁导出 WebView 后，通过 `ContentResolver` 插入 `MediaStore.Images`（`RELATIVE_PATH =
+   Pictures/Quilldove`、`IS_PENDING=1`），流式复制每页并在完成后置 0；单张名为「文档名-长图.png」，多张按 `-01`、`-02`…
+   编号。写入前检查会话有效性，任何取消异常或失败都会删除本次已插入的 URI 与临时文件；最后一页 finalize 后还会再检查一次
+   会话，避免取消与成功回调竞争留下孤儿图片。取消、切后台、旋转、编码/保存异常都保留原 Markdown 并回到面板提示，不自动打开或分享。
+   Android 8/9 仅允许单张，仍走 `ACTION_CREATE_DOCUMENT` 选择保存位置；多张文档会明确拒绝并提示升级系统。无新增存储权限，也不使用网络。
+
+### 2.6 视图切换与返回栈
 
 - 顶层视图：`home`（书架/欢迎 + 最近 + 文件夹）、`folder`（某个已授权文件夹的文档列表）、`reader`（阅读）、`editor`（全屏编辑覆盖层）。桌面宽屏（>980px）固定侧栏，手机窄屏用抽屉。
 - 顺序：`reader` 返回 → 来源文件夹（若从文件夹打开）或首页；`home` 返回 → JS 返回 `exit`，Activity 退出。
-- 打开文档时重置阅读 scrollTop；有 `fragment` 时解析标题锚点；灯箱 / 目录 / 搜索 / 外观 / 更新等作为覆盖层，返回键优先关闭覆盖层；编辑器打开时返回键优先处理内部弹窗，再触发未保存确认。
+- 打开文档时重置阅读 scrollTop；有 `fragment` 时解析标题锚点；灯箱 / 目录 / 搜索 / 外观 / 更新 / 导出面板等作为覆盖层，返回键优先关闭覆盖层；生成中的导出返回键先取消本次导出，编辑器打开时返回键优先处理内部弹窗，再触发未保存确认。
 
 ## 3. 构建与打包
 
 - 不用 Gradle：`scripts/build-apk.sh` 直接调用 Android SDK 的 `aapt2`、`d8`、`zipalign`、`apksigner` 与 JDK `javac`；`scripts/add_dex.py` 把 `classes.dex` 写入 APK zip；更新包的签名证书校验逻辑见 `UpdateManager.java`。
 - `AndroidManifest.xml`：`minSdkVersion 26`、`targetSdkVersion 34`、`versionCode` / `versionName` 由构建参数注入（脚本根据 `VERSION` 计算）；包名 `io.github.oscolligraph.quilldove`；权限为 `INTERNET`、`ACCESS_NETWORK_STATE`（仅更新检查/下载）与 `REQUEST_INSTALL_PACKAGES`（安装应用内更新）；`usesCleartextTraffic="false"`、`allowBackup="false"`；`UpdateFileProvider` 用 `android:exported="false"`、`grantUriPermissions="true"`；主 Activity `exported=true`、`launchMode="singleTask"`，带 `VIEW`（content markdown 等）和 `SEND`（text/plain）intent-filter。
 - 资源：自适应图标 `mipmap-anydpi-v26` 与 `mipmap-anydpi-v33`（monochrome），manifest 中 `android:icon`/`roundIcon`；明暗主题资源仅用于启动窗口背景。
-- 测试：`tests/smoke.mjs` 用 Node + Playwright-Core 驱动系统 Edge/Chrome，本地静态 HTTP 服务器加载仓库内 `app/src/main/assets/www`，注入模拟的 `window.Android` 与 `window.__bridge.receive`，覆盖首页 / 更新状态机 / 阅读 / 编辑 / 保存 / 主题 / 移动端布局。
+- 测试：`tests/smoke.mjs` 用 Node + Playwright-Core 驱动系统 Edge/Chrome，本地静态 HTTP 服务器加载仓库内 `app/src/main/assets/www`，注入模拟的 `window.Android` 与 `window.__bridge.receive`，共 **29 项**，覆盖首页 / 更新状态机 / 阅读 / 编辑 / 保存 / 主题 / 移动端布局，以及长图导出的短文档高度、预检、超限、长行内代码自动换行与样式保持、43 节文档安全自动分页、超页数拒绝和相册结果状态。
 
-## 4. 已知边界（2.0.0）
+## 4. 已知边界（2.2.0）
 
-- 无云同步、无分享导出、无 PDF 导出；网页版只作为本地预览 / 自动测试目标，不是发布用途的 Chrome 扩展。
+- 无云同步、无 PDF 导出、无直接调用系统分享的入口。PNG 长图单张最高 1080 × 30000 px；Android 10+ 超长按安全内容边界自动分成最多
+  20 张并存入相册 `Pictures/Quilldove`；单个不可分割块超过 30000 px 或超过 20 张会拒绝并说明原因。Android 8/9 只能通过保存位置
+  选择器另存单张，多张文档会提示升级系统。网页版只作为本地预览 / 自动测试目标，不是发布用途的 Chrome 扩展。
+- 长图导出完全离线：在线图片显示占位；单个文件模式没有同目录授权，相对路径本地图片也会显示占位；读取失败的图片与失败的 Mermaid
+  在用户确认后按阅读页的占位 / 源码导出。超宽图表或公式、溢出、找不到安全分页点会拒绝导出，不会偷偷缩字或裁切；动图只取静止一帧。
+- 导出清晰度针对 Quilldove 自己排出的文字（默认 1080 px 宽、正文 38 px）；原始本地图片中已有的模糊、被压缩或巨大缩小图内文字，匿名 PNG 内嵌的
+  外部图片不会因此凭空变清晰。不同设备对系统无衬线（黑体）字体的字宽可能有细微差异。
 - 富文本编辑器是自研 `contenteditable` 方案，不是完整的块编辑引擎：公式编辑、脚注 / 复杂 HTML 需源码模式；不承诺所有 Markdown 往返逐字节无损。
 - 应用内更新需要自己发布一个正式 GitHub Release 并附有同签名密钥构建的更高版本 APK；在不稳定网络或 GitHub 被限流时只会显示错误与重试。
-- 真实设备未逐一验证；已通过 Android 15 x86_64 手机与平板模拟器上的安装、新建、保存、重开、编辑覆盖保存、主题、分享等原生冒烟验证。
+- 真实设备未逐一验证；已通过 Android 15 x86_64 手机与平板模拟器上的安装、新建、保存、重开、编辑覆盖保存、主题、分享等原生冒烟验证。2.1 的长图导出在 Android 15 手机模拟器上验证了纸白 / 深色成图、预检确认、短文档、长文档、近上限、超限拒绝、生成中取消与切后台清理；2.2 在同一模拟器验证了长行内代码换行、43 节文档安全分成 1080 × 16151 / 1080 × 15950 两张并直接进入相册、短文档单张、深色外观、取消 / 切后台 / 旋转清理。Android 8/9 的旧系统保存与多张拒绝分支仅通过源码与构建检查，未做真机运行验证。
 - 应用的 `targetSdk 34`；未来的 Android 版本可能要求更新 targetSdk 与 edge-to-edge 行为适配。

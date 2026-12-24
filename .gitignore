@@ -31,3 +31,8 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Local build and test outputs
+.build-apk/
+tests/artifacts/
+tests/node_modules/

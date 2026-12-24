@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.drawable.ColorDrawable;
@@ -50,6 +51,7 @@ public final class MainActivity extends Activity {
     private static final int REQ_FOLDER = 1002;
     private static final int REQ_SAVE_AS = 1003;
     private static final int REQ_CREATE = 1004;
+    static final int REQ_EXPORT_SAVE = 1005;
     private static final int FLAG_READ = 1;
     private static final int FLAG_WRITE = 2;
     private static final int PERSIST_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -62,6 +64,7 @@ public final class MainActivity extends Activity {
     private FrameLayout rootView;
     private AppStore store;
     private WebView webView;
+    private ExportManager exportManager;
     private UpdateManager updateManager;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile boolean webReady = false;
@@ -96,6 +99,13 @@ public final class MainActivity extends Activity {
         this.rootView.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         configureWindowInsets();
         setContentView(this.rootView);
+        this.exportManager = new ExportManager(this, this.rootView, this.store, this.io,
+                new ExportManager.Listener() {
+                    @Override
+                    public void onExportEvent(JSONObject event) {
+                        MainActivity.this.dispatch(event);
+                    }
+                });
 
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -338,6 +348,13 @@ public final class MainActivity extends Activity {
                     MainActivity.this.handlePendingIntent();
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void startExport(String payloadJson) {
+            if (MainActivity.this.exportManager != null) {
+                MainActivity.this.exportManager.startExport(payloadJson);
+            }
         }
 
         @JavascriptInterface
@@ -689,6 +706,11 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_EXPORT_SAVE) {
+            Uri uri = resultCode == RESULT_OK && data != null ? data.getData() : null;
+            if (this.exportManager != null) this.exportManager.onSavePickerResult(uri);
+            return;
+        }
         if (requestCode != REQ_FILE && requestCode != REQ_FOLDER && requestCode != REQ_SAVE_AS && requestCode != REQ_CREATE) {
             return;
         }
@@ -886,6 +908,22 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override
+    protected void onStop() {
+        if (this.exportManager != null) {
+            this.exportManager.onHostStop();
+        }
+        super.onStop();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (this.exportManager != null) {
+            this.exportManager.onHostConfigurationChanged();
+        }
+    }
+
     private void configureWindowInsets() {
         Window window = getWindow();
         window.addFlags(Integer.MIN_VALUE);
@@ -980,6 +1018,9 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (this.exportManager != null && this.exportManager.handleBack()) {
+            return;
+        }
         if (this.webView == null || !this.webReady || this.destroyed) {
             super.onBackPressed();
             return;
@@ -1003,6 +1044,9 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         this.destroyed = true;
+        if (this.exportManager != null) {
+            this.exportManager.destroy();
+        }
         if (this.updateManager != null) {
             this.updateManager.onDestroy();
         }

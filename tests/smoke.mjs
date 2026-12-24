@@ -77,6 +77,7 @@ try {
   await page.addInitScript(({ boot, doc, pixel, release }) => {
     window.__calls = [];
     window.__saves = [];
+    window.__exports = [];
     window.__copied = '';
     window.__boot = JSON.parse(JSON.stringify(boot));
     window.__doc = JSON.parse(JSON.stringify(doc));
@@ -124,7 +125,8 @@ try {
       },
       downloadUpdate() { window.__calls.push(['downloadUpdate']); },
       cancelUpdateDownload() { window.__calls.push(['cancelUpdateDownload']); },
-      installUpdate() { window.__calls.push(['installUpdate']); }
+      installUpdate() { window.__calls.push(['installUpdate']); },
+      startExport(json) { window.__calls.push(['startExport']); window.__exports.push(JSON.parse(json)); }
     };
   }, { boot, doc, pixel, release });
   await page.goto(base, { waitUntil: 'load' });
@@ -234,7 +236,10 @@ try {
   await check('reader: opens library document with Mermaid, KaTeX, local image and offline notices', async () => {
     await page.locator('.recent-item').first().click();
     await page.waitForSelector('#readView:not([hidden]), #readerView:not([hidden])').catch(() => {});
-    await page.waitForTimeout(1700);
+    // Mermaid 在阅读页异步渲染；固定 1.7 秒等待在机器繁忙时会偶发抢跑。等图表 SVG 出现，
+    // 随后再由下面的断言确认确实渲染出一个，而不是放宽数量判据。
+    await page.waitForSelector('.mermaid-canvas > svg', { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(150);
     const view = await page.evaluate(() => window.__quilldove.state.view).catch(() => null);
     const h1 = await page.locator('#readerContent h1').first().innerText();
     assert(h1.includes('晨间随笔'), 'h1 title: ' + h1);
@@ -248,6 +253,98 @@ try {
     assert(notices.some((t) => t.includes('在线图片未加载')), 'external notice');
     assert(await page.evaluate(() => !window.__xss), 'script injection stripped');
     await page.screenshot({ path: path.join(shots, '05_reader_top.png') });
+  });
+
+  await check('export UI: defaults, preflight acknowledgement and native payload', async () => {
+    await page.locator('#moreBtn').click();
+    await page.waitForTimeout(130);
+    await page.locator('[data-action="open-export"]').click();
+    await page.waitForSelector('#exportOverlay:not([hidden])');
+    assert((await page.locator('#exportDocTitle').innerText()).includes('晨间随笔'), 'panel doc title');
+    assert(await page.locator('[data-export-style="paper"]').getAttribute('aria-pressed') === 'true', 'paper default');
+    assert((await page.locator('#exportStyleHint').innerText()).includes('暖白'), 'paper hint');
+    await page.locator('[data-export-style="current"]').click();
+    assert(await page.locator('[data-export-style="current"]').getAttribute('aria-pressed') === 'true', 'current selected');
+    assert((await page.locator('#exportStyleHint').innerText()).includes('宋体'), 'current hint');
+    await page.locator('[data-export-style="paper"]').click();
+    await page.locator('#exportGenerateBtn').click();
+    await page.waitForSelector('#exportIssues:not([hidden])');
+    assert((await page.locator('#exportIssuesList').innerText()).includes('图片'), 'image issues listed');
+    assert((await page.locator('#exportGenerateLabel').innerText()).includes('仍然生成'), 'ack button label');
+    assert(await page.evaluate(() => window.__exports.length === 0), 'preflight does not start export');
+    await page.screenshot({ path: path.join(shots, '25_export_panel_preflight.png') });
+    await page.locator('#exportGenerateBtn').click();
+    await page.waitForTimeout(100);
+    const payload = await page.evaluate(() => window.__exports[0]);
+    assert(payload && payload.style === 'paper' && payload.title === '晨间随笔', 'native payload basics');
+    assert(payload.allowMermaidFallback === true, 'acknowledged issue permits mermaid source fallback');
+    assert(payload.markdown.includes('flowchart LR') && payload.settings.fontFamily === 'serif', 'payload content/settings');
+    assert(await page.locator('#exportGenerateBtn').isDisabled(), 'generation locks primary button');
+    assert(await page.locator('#exportCloseBtn').isDisabled(), 'generation locks close');
+    assert(await page.evaluate(() => window.__bridge.handleBack()) === 'handled', 'back consumed while rendering');
+    assert(await page.locator('#exportOverlay').isVisible(), 'cannot dismiss rendering panel');
+  });
+
+  await check('export UI: cancel, error and success states roundtrip without closing app flow', async () => {
+    await page.evaluate(() => window.__bridge.receive({ type: 'exportResult', ok: false, cancelled: true, message: '已取消导出，未保存图片。' }));
+    await page.waitForTimeout(100);
+    assert((await page.locator('#exportStatus').innerText()).includes('已取消'), 'cancelled status');
+    assert((await page.locator('#exportGenerateLabel').innerText()).includes('生成并存入相册'), 'idle label after cancel');
+    assert(await page.locator('#exportGenerateBtn').isEnabled(), 'generate enabled after cancel');
+    await page.locator('#exportGenerateBtn').click();
+    await page.waitForSelector('#exportIssues:not([hidden])');
+    await page.locator('#exportGenerateBtn').click();
+    await page.waitForTimeout(80);
+    await page.evaluate(() => window.__bridge.receive({ type: 'exportResult', ok: false, cancelled: false, message: '图片文件校验失败，请重试。' }));
+    await page.waitForTimeout(100);
+    assert((await page.locator('#exportStatus').innerText()).includes('校验失败'), 'error status shown');
+    assert((await page.locator('#exportGenerateLabel').innerText()).includes('重试'), 'retry label');
+    await page.locator('#exportCloseBtn').click();
+    await page.waitForTimeout(100);
+    assert(await page.locator('#exportOverlay').isHidden(), 'panel closes after failed render');
+    await page.locator('#moreBtn').click();
+    await page.waitForTimeout(120);
+    await page.locator('[data-action="open-export"]').click();
+    await page.waitForSelector('#exportOverlay:not([hidden])');
+    await page.locator('#exportGenerateBtn').click();
+    await page.locator('#exportGenerateBtn').click();
+    await page.waitForTimeout(80);
+    await page.evaluate(() => window.__bridge.receive({
+      type: 'exportResult', ok: true, cancelled: false, width: 1080, height: 4920,
+      bytes: 407141, pageCount: 1, savedToGallery: true,
+    }));
+    await page.waitForTimeout(120);
+    const text = await page.locator('#exportStatus').innerText();
+    assert(text.includes('已保存 PNG 长图') && text.includes('1080 × 4920') && text.includes('398 KB') && text.includes('Pictures/Quilldove'), 'success stats: ' + text);
+    assert((await page.locator('#exportGenerateLabel').innerText()) === '完成', 'done label');
+    await page.screenshot({ path: path.join(shots, '26_export_panel_success.png') });
+    await page.locator('#exportGenerateBtn').click();
+    await page.waitForTimeout(100);
+    assert(await page.locator('#exportOverlay').isHidden(), 'done closes panel');
+  });
+
+  await check('export UI: multi-image gallery success reports page count and public Pictures location', async () => {
+    await page.locator('#moreBtn').click();
+    await page.waitForTimeout(130);
+    await page.locator('[data-action="open-export"]').click();
+    await page.waitForSelector('#exportOverlay:not([hidden])');
+    await page.locator('#exportGenerateBtn').click();
+    await page.waitForSelector('#exportIssues:not([hidden])');
+    await page.locator('#exportGenerateBtn').click();
+    await page.waitForTimeout(80);
+    await page.evaluate(() => window.__bridge.receive({
+      type: 'exportResult', ok: true, cancelled: false, width: 1080, height: 61234,
+      bytes: 1234567, pageCount: 3, savedToGallery: true,
+    }));
+    await page.waitForTimeout(120);
+    const text = await page.locator('#exportStatus').innerText();
+    assert(text.includes('已保存 3 张 PNG 长图') && text.includes('共 3 张') &&
+      text.includes('每张宽 1080 px') && text.includes('Pictures/Quilldove'), 'multi-page stats: ' + text);
+    assert((await page.locator('#exportGenerateLabel').innerText()) === '完成', 'multi-page done label');
+    await page.screenshot({ path: path.join(shots, '26b_export_panel_multi_success.png') });
+    await page.locator('#exportGenerateBtn').click();
+    await page.waitForTimeout(100);
+    assert(await page.locator('#exportOverlay').isHidden(), 'multi-page done closes panel');
   });
 
   await check('reader: lightbox opens and hardware back closes it', async () => {
@@ -475,6 +572,7 @@ try {
       setAutoCheck(v) { window.__calls.push(v); }, checkForUpdates() {},
       checkForUpdatesAuto() { setTimeout(() => window.__bridge && window.__bridge.receive(Object.assign({ type: 'update', version: '2.0.0' }, release, { userInitiated: false })), 200); },
       downloadUpdate() {}, cancelUpdateDownload() {}, installUpdate() {}
+      ,startExport(json) { window.__calls.push(['startExport']); }
     };
   }, { boot, doc, pixel, release });
   await mp.goto(base, { waitUntil: 'load' });
@@ -528,6 +626,229 @@ try {
     assert(mErrors.length === 0, 'mobile errors: ' + JSON.stringify(mErrors));
   });
   await mctx.close();
+
+  // ---- PNG exporter layout engine (real export.html; no native capture) -----
+  const ectx = await browser.newContext({ viewport: { width: 412, height: 900 }, deviceScaleFactor: 2.625 });
+  const ep = await ectx.newPage();
+  const eErrors = [];
+  ep.on('pageerror', (err) => eErrors.push(err.message));
+  await ep.goto(base + '/export.html', { waitUntil: 'load' });
+  const exportPayload = (overrides = {}) => Object.assign({
+    version: 1,
+    title: '导出标题',
+    suggestedName: '导出标题-长图.png',
+    folderId: null,
+    relativePath: '',
+    style: 'paper',
+    effectiveTheme: 'light',
+    tokens: {},
+    settings: { fontFamily: 'serif', fontSize: 17, accent: '#B34833' },
+    allowMermaidFallback: false,
+  }, overrides);
+  const richExportMd = [
+    '# 导出标题',
+    '',
+    '这是一段用于检查 **中文排版**、标点、英文与行内代码 `const n = 1080;` 的正文。',
+    '',
+    '> 读书，是把文字放回它的节奏里。',
+    '',
+    '## 公式与表格',
+    '',
+    '行内公式 $E = mc^2$。',
+    '',
+    '$$',
+    '\\int_0^1 x^2\\,dx = \\frac{1}{3}',
+    '$$',
+    '',
+    '| 项目 | 数值 |',
+    '| --- | --- |',
+    '| 宽度 | 1080 px |',
+    '| 正文 | 38 px |',
+    '',
+    '```js',
+    'function width() {',
+    '  return 1080;',
+    '}',
+    '```',
+    '',
+    '```mermaid',
+    'flowchart TD',
+    '  A[打开文档] --> B[生成 PNG]',
+    '```',
+    '',
+    '![内嵌像素](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl8nQAAAABJRU5ErkJggg==)',
+    '',
+    '![缺失图片](assets/missing.png)',
+    '',
+    '![在线图片](https://example.com/remote.png)',
+    '',
+    '脚注引用[^1]。',
+    '',
+    '[^1]: 脚注也完整保留。',
+  ].join('\n');
+  const exportPreview = async (payload) => {
+    // A native export always gets a fresh WebView; reload to mirror that.
+    await ep.goto(base + '/export.html', { waitUntil: 'load' });
+    return ep.evaluate((p) => window.__exportPreview(p), payload);
+  };
+
+  await check('export engine: paper layout stays 1080 wide at mobile density and keeps every content type', async () => {
+    const res = await exportPreview(exportPayload({
+      markdown: richExportMd,
+      check: 'extra-property-is-ignored',
+    }));
+    assert(res.ok, 'paper preview failed: ' + JSON.stringify(res));
+    assert(res.width === 1080, 'logical width ' + res.width);
+    assert(res.height > 1800 && res.height <= 30000, 'height ' + res.height);
+    assert(res.devicePixelRatio === 2.625 && Math.abs(res.rasterZoom - 1 / 2.625) < 1e-9, 'raster zoom ' + JSON.stringify([res.devicePixelRatio, res.rasterZoom]));
+    assert(res.style === 'paper' && res.theme === 'light', 'theme metadata');
+    assert(res.mermaidCount === 1, 'mermaid counted');
+    const state = await ep.evaluate(() => ({
+      title: document.querySelector('#exportTitle').textContent,
+      bodyH1: document.querySelectorAll('#exportBody h1').length,
+      katex: document.querySelectorAll('#exportBody .katex').length,
+      tables: document.querySelectorAll('#exportBody .table-wrap table').length,
+      code: document.querySelectorAll('#exportBody .code-block').length,
+      mermaidSvg: document.querySelectorAll('#exportBody .mermaid-canvas svg').length,
+      imagesLoaded: document.querySelectorAll('#exportBody img[data-loaded="1"]').length,
+      missing: document.querySelectorAll('#exportBody .image-missing').length,
+      footnote: document.querySelector('#exportBody').innerText.includes('脚注也完整保留'),
+      bodyHasTitleHeading: Array.from(document.querySelectorAll('#exportBody h1')).some((h) => h.innerText.trim() === '导出标题'),
+    }));
+    assert(state.title === '导出标题', 'title exact: ' + state.title);
+    assert(state.bodyH1 === 0 && !state.bodyHasTitleHeading, 'leading matching H1 deduped');
+    assert(state.katex >= 2 && state.tables === 1 && state.code === 1, 'math/table/code rendered: ' + JSON.stringify(state));
+    assert(state.mermaidSvg === 1, 'mermaid rendered');
+    assert(state.imagesLoaded === 1 && state.missing === 2 && state.footnote, 'images and footnote: ' + JSON.stringify(state));
+    await ep.screenshot({ path: path.join(shots, '27_export_paper_desktop.png'), fullPage: true });
+  });
+
+  await check('export engine: current dark appearance is reproduced from collected tokens', async () => {
+    const darkTokens = {
+      '--bg': '#1B1815', '--surface': '#27211C', '--surface-raised': '#302820', '--surface-muted': '#221D18',
+      '--code-bg': '#221D18', '--text': '#F1E9DB', '--text-soft': '#C9BDAE', '--text-faint': '#A99A88',
+      '--border': '#584A3D', '--border-soft': '#3C3229', '--border-strong': '#7A6655', '--danger': '#E58474',
+      '--accent': '#D68168', '--accent-fg': '#181613', '--accent-text': '#F0A48D',
+      '--accent-soft': 'rgba(214,129,104,.14)', '--accent-soft-strong': 'rgba(214,129,104,.25)',
+      '--accent-line': 'rgba(214,129,104,.50)', '--reader-font-size': '17px', '--reader-line-height': '1.82',
+      '--shadow-rgb': '0,0,0', '--scrim': 'rgba(0,0,0,.55)',
+    };
+    const res = await exportPreview(exportPayload({
+      style: 'current', effectiveTheme: 'dark', tokens: darkTokens, settings: { fontFamily: 'sans', fontSize: 19, accent: '#D68168' },
+      markdown: [
+        '## 深色导出', '',
+        '这是一段 **沿用当前外观** 的正文。', '',
+        '```mermaid', 'flowchart LR', '  A[夜读] --> B[长图]', '```',
+      ].join('\n'),
+    }));
+    assert(res.ok, 'dark preview failed: ' + JSON.stringify(res));
+    assert(res.style === 'current' && res.theme === 'dark', 'theme metadata ' + JSON.stringify([res.style, res.theme]));
+    const state = await ep.evaluate(() => {
+      const page = getComputedStyle(document.querySelector('#exportPage'));
+      return {
+        theme: document.body.dataset.theme,
+        font: document.body.dataset.font,
+        bg: page.backgroundColor,
+        color: page.color,
+        mermaidSvg: document.querySelectorAll('#exportBody .mermaid-canvas svg').length,
+      };
+    });
+    assert(state.theme === 'dark' && state.font === 'sans', 'dark/font applied: ' + JSON.stringify(state));
+    assert(state.bg === 'rgb(27, 24, 21)' && state.color === 'rgb(241, 233, 219)', 'tokens applied: ' + JSON.stringify(state));
+    assert(state.mermaidSvg === 1, 'dark diagram rendered');
+  });
+
+  await check('export engine: empty and horizontal-overflow documents fail, long documents split into safe pages', async () => {
+    const empty = await exportPreview(exportPayload({ markdown: '   \n\n' }));
+    assert(empty.ok === false && empty.code === 'empty', 'empty result: ' + JSON.stringify(empty));
+    const long = await exportPreview(exportPayload({ markdown: '这是用来撑高长图的正文段落。\n\n'.repeat(900) }));
+    assert(long.ok === true, 'long preview should split, not fail: ' + JSON.stringify(long));
+    assert(long.height > 30000 && long.pageCount >= 2 && long.pageCount <= 20, 'long page count/height: ' + JSON.stringify({ height: long.height, pageCount: long.pageCount }));
+    assert(Array.isArray(long.pages) && long.pages.length === long.pageCount, 'pages returned');
+    let cursor = 0;
+    for (const part of long.pages) {
+      assert(part.start === cursor && Number.isInteger(part.height) && part.height > 0 && part.height <= 30000 &&
+        part.end === part.start + part.height, 'invalid page bounds: ' + JSON.stringify(part));
+      cursor = part.end;
+    }
+    assert(cursor === long.height, 'pages cover the full image without gaps: ' + cursor + ' vs ' + long.height);
+    const wideMath = '$$' + Array.from({ length: 36 }, (_, i) => 'x_{' + i + '}^{2}').join(' + ') + '$$';
+    const overflow = await exportPreview(exportPayload({ markdown: '## 超宽公式\n\n' + wideMath }));
+    assert(overflow.ok === false && overflow.code === 'overflow', 'overflow result: ' + JSON.stringify(overflow));
+  });
+
+  await check('export engine: an overlong inline code span wraps continuously without changing its pill style', async () => {
+    const longToken = 'very_long_inline_code_' + 'x'.repeat(190) + '_END';
+    const res = await exportPreview(exportPayload({
+      title: '行内代码',
+      markdown: ['## 行内代码排版', '', '前文 `' + longToken + '` 后文继续写在同一段里。', '', '短代码 `const ok = true;` 保持原样。'].join('\n'),
+    }));
+    assert(res.ok, 'inline-code preview failed: ' + JSON.stringify(res));
+    assert(res.wrappedInlineCodeCount === 1, 'exactly one long span wrapped: ' + res.wrappedInlineCodeCount);
+    const state = await ep.evaluate(() => {
+      const codes = Array.from(document.querySelectorAll('#exportBody p code'));
+      const long = codes.find((c) => c.textContent.includes('very_long_inline_code_'));
+      const short = codes.find((c) => c.textContent.includes('const ok'));
+      const pick = (el) => {
+        const cs = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return {
+          className: el.className, display: cs.display, whiteSpace: cs.whiteSpace, overflowWrap: cs.overflowWrap,
+          color: cs.color, background: cs.backgroundColor, radius: cs.borderRadius, font: cs.fontFamily,
+          size: cs.fontSize, width: r.width, height: r.height, lineHeight: parseFloat(cs.lineHeight) || 0,
+        };
+      };
+      const p = long.closest('p');
+      const pcs = getComputedStyle(p);
+      return { long: pick(long), short: pick(short), count: codes.length, paragraphWidth: p.clientWidth - parseFloat(pcs.paddingLeft) - parseFloat(pcs.paddingRight) };
+    });
+    assert(state.count === 2 && state.long.className.includes('export-code-wrap') && !state.short.className.includes('export-code-wrap'), 'only long code marked: ' + JSON.stringify(state));
+    assert(state.long.display === 'inline-block' && state.long.whiteSpace === 'pre-wrap' && state.long.height > state.long.lineHeight * 1.5, 'long code wraps as one block: ' + JSON.stringify(state.long));
+    assert(state.long.width <= state.paragraphWidth + 1, 'wrapped inline code stays inside the text column: ' + JSON.stringify(state));
+    for (const key of ['color', 'background', 'radius', 'font', 'size']) {
+      assert(state.long[key] === state.short[key], 'pill style changed for ' + key + ': ' + JSON.stringify(state));
+    }
+    assert(state.short.display !== 'inline-block', 'ordinary inline code keeps original display');
+    await ep.screenshot({ path: path.join(shots, '27c_export_inline_code.png'), fullPage: true });
+  });
+
+  await check('export engine: broken Mermaid blocks export only after acknowledgement', async () => {
+    const brokenMd = ['## 图表', '', '```mermaid', 'flowchart TD', '  A[打不开 --> B[完成]', '  A -->', '```'].join('\n');
+    const denied = await exportPreview(exportPayload({ markdown: brokenMd }));
+    assert(denied.ok === false && denied.code === 'mermaid', 'unacknowledged broken Mermaid: ' + JSON.stringify(denied));
+    const allowed = await exportPreview(exportPayload({ markdown: brokenMd, allowMermaidFallback: true }));
+    assert(allowed.ok === true, 'acknowledged broken Mermaid should export source: ' + JSON.stringify(allowed));
+    const state = await ep.evaluate(() => ({
+      errors: document.querySelectorAll('#exportBody .mermaid-error').length,
+      source: document.querySelector('#exportBody .mermaid-source')?.innerText || '',
+    }));
+    assert(state.errors === 1 && state.source.includes('flowchart TD'), 'Mermaid source fallback rendered: ' + JSON.stringify(state));
+  });
+
+  await check('export engine: short documents are measured from the page, not the viewport minimum', async () => {
+    const short = await exportPreview(exportPayload({
+      title: '短文档',
+      markdown: ['## 只有两行', '', '第一行正文。', '', '第二行正文。'].join('\n'),
+    }));
+    assert(short.ok, 'short preview failed: ' + JSON.stringify(short));
+    const metrics = await ep.evaluate(() => ({
+      page: document.querySelector('#exportPage').getBoundingClientRect().height,
+      dpr: window.devicePixelRatio || 1,
+    }));
+    const expected = Math.max(1, Math.ceil(metrics.page * metrics.dpr - 0.001));
+    assert(Math.abs(short.height - expected) <= 2, 'reported height should match the rendered page height: ' + JSON.stringify({ actual: short.height, expected, metrics }));
+    assert(short.height < 2048, 'short document must not be padded to the 780 CSS px viewport floor: ' + short.height);
+    const state = await ep.evaluate(() => ({
+      lastBottom: Array.from(document.querySelectorAll('#exportBody > *')).pop().getBoundingClientRect().bottom,
+      pageBottom: document.querySelector('#exportPage').getBoundingClientRect().bottom,
+    }));
+    assert(Math.abs(state.pageBottom - state.lastBottom) < 260, 'short output should have only the design bottom padding: ' + JSON.stringify(state));
+  });
+
+  await check('export engine pass produced no uncaught page errors', async () => {
+    assert(eErrors.length === 0, 'export page errors: ' + JSON.stringify(eErrors));
+  });
+  await ectx.close();
 } finally {
   await browser.close();
   server.close();

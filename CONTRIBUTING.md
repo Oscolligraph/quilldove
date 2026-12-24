@@ -11,7 +11,7 @@
 - 测试：Node.js 18+，Playwright + 系统 Chrome / Edge（见 `tests/package.json`）。
 
 ```bash
-# Web UI 冒烟测试（19 项）
+# Web UI 冒烟测试（29 项）
 cd tests
 npm ci
 npm test
@@ -37,7 +37,11 @@ bash scripts/build-apk.sh
 - 新增界面文案使用简体中文，保持简短、平静、直白；用户可见字符串用全角标点。
 - Java 代码不新增第三方依赖；网络、文件、签名相关逻辑继续使用 Android / JDK 标准库，便于审计。
 - 修改 `AppStore` / `MainActivity` 的行为时，留意 `window.Android` 与 `window.__bridge.receive` 的桥接协议，
-  以及 `js/app.js`、`js/editor.js`、`js/updater.js` 中的对应分支。
+  以及 `js/app.js`、`js/editor.js`、`js/updater.js` 中的对应分支；长图导出还涉及 `export.js`、`export-ui.js`、
+  `ExportManager`、`PngStreamEncoder` 与 `PngValidator`，改排版规则时请让 `js/render-core.js` 继续作为阅读页与导出页的单一来源。
+- 修改长图导出时，务必保留“最终像素重新排版、等字体 / 图片 / 图表完成、独立校验、拒绝残缺输出”的约束，
+  并同步检查 `export.css` 高度上限（30000 px）、`export.js` 的安全分页（单次最多 20 张，换算与 8 px 安全垫需与真机
+  WebView 字形范围相符）、`ExportManager` 的 MediaStore 相册保存 / Android 8–9 回退分支，以及手机 / 平板对话框的可滚动性。
 - 修改更新逻辑（下载、包名 / versionCode / 证书校验）时，请特别说明安全影响，并在真实安装环境中验证升级会保留文档与授权。
 
 ## 隐私与密钥

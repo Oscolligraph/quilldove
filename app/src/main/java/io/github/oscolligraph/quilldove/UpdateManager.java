@@ -94,7 +94,7 @@ final class UpdateManager {
         try {
             return this.context.getPackageManager().getPackageInfo(this.context.getPackageName(), 0).versionName;
         } catch (Exception e) {
-            return "2.0.0";
+            return "2.2.0";
         }
     }
 

@@ -7,7 +7,7 @@
 把字写下来，让心静下来。
 
 [![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#下载与安装)
-[![Version](https://img.shields.io/badge/version-2.0.0-B54832)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.2.0-B54832)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-2F6D5A)](LICENSE)
 [![No account](https://img.shields.io/badge/account-not%20required-777777)](#隐私与权限)
 
@@ -27,7 +27,8 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 阅读、编辑、保存、本地图片与文件夹授权都只发生在设备上。
 
 它从 1.0 的纯阅读器“墨笺”演进而来。2.0 更换了全新的名字与签名，并加入了所见即所得编辑、源码模式、
-本地写回和应用内检查更新。
+本地写回和应用内检查更新；2.1 新增把整篇 Markdown 排成清晰 PNG 长图、在应用内直接导出保存的能力；
+2.2 进一步让长行内代码在版心内自动换行，把超过单张高度上限的长图按安全边界自动分成多张，并默认保存到系统相册。
 
 ## 特性
 
@@ -37,6 +38,11 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 - **本地优先的文件体验**：通过系统文件选择器打开单个文件或授权整个文件夹；新建草稿、另存为、写回本地文档。
   文件夹模式下自动列出子目录中的 Markdown 文档，并按相对路径加载本地图片。
 - **阅读工具**：目录大纲、正文内搜索与命中跳转、图片灯箱、阅读进度、快速回到顶部。
+- **PNG 长图导出**：阅读页更多菜单（`…`）→「导出 PNG 长图」。按最终 1080 px 宽度重新排版（正文 38 px、代码 32 px），
+  可选「纸白高清」或沿用当前深浅外观，图表、公式、表格、代码、脚注与本地图片一并保留。
+  超长行内代码自动换行且保持字色、底色、圆角、字体和字号；单张上限 1080 × 30000 px，超过时在完整文字行之间或表格行、公式、图表、
+  图片等不可分割内容之外自动拆成多张（单次最多 20 张），不会切开文字或缩小字号。Android 10+ 默认直接存入系统相册的 `Pictures/Quilldove`；
+  Android 8/9 单张仍通过系统保存选择器另存。整篇离线生成、不修改原稿，排版溢出或无法安全分页会明确提示。
 - **克制的个性**：浅色 / 深色 / 跟随系统；六套预设主题色，还可通过色相、饱和度、明度或 HEX 自定义主题色；
   正文字号 14–24 px；宋体 / 黑体两种正文风格。设置立即生效并自动保存。
 - **没有网络也能用**：除“检查更新”外，应用不会发起网络请求；WebView 层禁止加载外部脚本、样式、图片和字体。
@@ -57,8 +63,8 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 | --- | --- | --- |
 | ![Android 原生阅读](docs/screenshots/android-reader.png) | ![Android 原生编辑器](docs/screenshots/editor-mobile.png) | ![更新面板](docs/screenshots/update-available.png) |
 
-> 说明：`update-available.png` 使用测试桥接模拟“发现 v2.1.0”的界面状态，用于展示更新流程的 UI；当前实际版本为
-> v2.0.0，是否可更新取决于仓库是否已发布更高版本的 Release。截图中的书目、文本均为演示内容。
+> 说明：`update-available.png` 使用测试桥接展示更新流程的 UI，图中版本不一定对应当前可下载版本；当前实际版本为
+> v2.2.0，是否可更新取决于仓库是否已发布更高版本的 Release。截图中的书目、文本均为演示内容。
 
 ## 下载与安装
 
@@ -83,6 +89,7 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
    打开已授权文件夹中的文档后，编辑并保存会直接写回原文件。
 4. **换主题**：右上角 `Aa` → 外观（浅色 / 深色 / 跟随系统）、主题色、字号、字体，所有更改实时生效并保存。
 5. **检查更新**：侧边栏 / 抽屉底部「检查更新」。
+6. **导出长图**：阅读页右上角 `…` →「导出 PNG 长图」→ 选择纸白或当前外观 →「生成并存入相册」。Android 10+ 会直接保存到系统相册的 `Pictures/Quilldove`；超长文档自动生成按序号命名的多张图片。Android 8/9 仍由系统选择器另存单张。
 
 想先看看效果，可以把 [`examples/welcome`](examples/welcome) 整个文件夹复制到手机，然后在 Quilldove 中「打开文件夹」，
 里面是一篇可读、可编辑、带封面图、公式、任务列表和 Mermaid 图表的欢迎文档。
@@ -95,6 +102,7 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 | `REQUEST_INSTALL_PACKAGES` | 下载完成后交给 Android 系统安装器安装新版；首次会跳转系统授权页 |
 
 - **不申请存储权限**。文件与文件夹通过 Android Storage Access Framework（SAF）授权，应用只读取你选择的文件或目录。
+- **长图导出全程在设备上完成**：临时 PNG 只写入应用私有缓存；Android 10+ 通过系统 MediaStore 写入相册 `Pictures/Quilldove`，不新增存储权限；Android 8/9 由你通过系统保存选择器指定位置。不会上传文档或图片。
 - 设置、最近打开记录与文件夹授权都保存在本机；文稿本体保留在你选择的位置，不做云端同步或遥测。
 - 自动检查更新默认开启，可在更新面板中关闭；关闭后只在你手动点击“检查更新”时访问 GitHub。
 - 安装包只接受来自 `https://api.github.com/repos/Oscolligraph/quilldove/releases/latest` 的官方 Release 资产，
@@ -107,19 +115,23 @@ Quilldove开源发布包/
 ├── README.md                     # 你正在读的文件
 ├── LICENSE                       # MIT
 ├── CHANGELOG.md                  # 版本变更记录
-├── VERSION                       # 当前版本号（2.0.0）
+├── VERSION                       # 当前版本号（2.2.0）
 ├── app/src/main/
 │   ├── AndroidManifest.xml
 │   ├── assets/www/               # 原生 HTML/CSS/JS 界面与打包好的离线依赖、字体
 │   │   ├── index.html
-│   │   ├── css/{app,markdown,editor,kaTeX}.css
-│   │   ├── js/{app,editor,updater}.js
+│   │   ├── export.html           # 长图导出专用离线排版页
+│   │   ├── css/{app,markdown,editor,kaTeX,export}.css
+│   │   ├── js/{app,editor,updater,render-core,export,export-ui}.js
 │   │   ├── js/{vendor,mermaid.min}.js
 │   │   └── fonts/, css/fonts/
 │   ├── java/io/github/oscolligraph/quilldove/
 │   │   ├── MainActivity.java     # WebView 宿主、SAF 选择器、返回键与系统栏
 │   │   ├── AppStore.java         # 设置、最近记录、目录扫描、读写与文本解码
 │   │   ├── UpdateManager.java    # GitHub Releases 检查、下载与签名/版本校验
+│   │   ├── ExportManager.java    # 独立导出 WebView、分页与切片取像素、相册保存（旧系统回退 SAF）与生命周期
+│   │   ├── PngStreamEncoder.java # 不持有整张长图的分块 RGB PNG 流式编码器
+│   │   ├── PngValidator.java     # 导出 PNG 的独立结构与尺寸校验
 │   │   └── UpdateFileProvider.java
 │   └── res/                      # 图标、主题、字符串
 ├── scripts/
@@ -147,12 +159,12 @@ Quilldove开源发布包/
 - Bash（Linux / macOS；Windows 使用 Git Bash 或 WSL）
 
 ```bash
-# 无签名构建（输出 release/Quilldove-v2.0.0-unsigned.apk，仅供检查）
+# 无签名构建（输出 release/Quilldove-v2.2.0-unsigned.apk，仅供检查）
 export ANDROID_HOME="$HOME/Android/Sdk"
 export JAVA_HOME=/path/to/jdk-17
 bash scripts/build-apk.sh
 
-# 用发布密钥签名（输出 release/Quilldove-v2.0.0.apk）
+# 用发布密钥签名（输出 release/Quilldove-v2.2.0.apk）
 export QUILLDOVE_KEYSTORE=/secure/path/quilldove-release.p12
 export QUILLDOVE_KS_PASS_FILE=/secure/path/keystore-pass.txt   # 只有密码的文本文件
 export QUILLDOVE_KEY_ALIAS=quilldove                           # 默认值，可省略
@@ -175,12 +187,16 @@ npm test
 ```
 
 `tests/smoke.mjs` 会启动一个本地静态服务器与无头系统浏览器（自动寻找 Edge / Chrome；也可用 `BROWSER_PATH` 指定），
-通过模拟的 Android 桥接跑完 19 项桌面 + 手机视口检查：阅读渲染、任务 / 公式 / Mermaid 往返、搜索、目录、主题、
-更新面板状态机、未保存提示、另存为、失败重试、移动端无横向溢出等。截图输出到 `tests/artifacts/`。
+通过模拟的 Android 桥接跑完 29 项桌面 + 手机视口检查：阅读渲染、任务 / 公式 / Mermaid 往返、搜索、目录、主题、
+更新面板状态机、未保存提示、另存为、失败重试、移动端无横向溢出，以及长图导出的固定宽度、短文档高度、预检提示、
+溢出拒绝、长行内代码换行、按安全边界自动分页、超限 / 超页数拒绝与相册保存结果等。截图输出到 `tests/artifacts/`。
 
 原生层在 Android 15 手机（1080×2400）与平板（2560×1600）模拟器上做过手工验证，包括：SAF 打开 / 保存文件、
 本地图片与 Mermaid 渲染、深浅主题、自定义 HEX 主题色、应用强制停止后设置与文件夹授权保留、旋转屏、
 系统返回键链路、分享文本 Intent、原生新建 → 保存 → 再次编辑写回、更新面板访问 GitHub API。
+2.1 的导出在 Android 15 手机模拟器上验证了纸白 / 深色长图、预检确认、取消 / 切后台清理与近上限单张长图；
+2.2 又在同一模拟器上验证了长行内代码换行、43 节文档自动生成 1080 × 16151 / 1080 × 15950 两张图并直接进入相册
+`Pictures/Quilldove`、短文档单张、深色外观，以及分页 / 切后台 / 旋转取消和临时文件清理。
 这里没有声称经过所有厂商真机的测试；不同系统对 SAF、状态栏和安装授权的具体表现可能略有差异。
 
 ## 技术栈与致谢

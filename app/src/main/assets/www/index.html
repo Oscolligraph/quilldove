@@ -134,6 +134,15 @@
           <button id="appearanceBtn" class="icon-btn appearance-trigger" type="button" data-action="open-appearance" aria-label="阅读与外观设置" title="阅读设置">
             <span class="aa-glyph" aria-hidden="true">Aa</span>
           </button>
+          <button id="moreBtn" class="icon-btn reader-only" type="button" data-action="toggle-reader-more" aria-label="更多操作" title="更多" aria-haspopup="menu" aria-expanded="false" aria-controls="readerMoreMenu">
+            <svg class="icon" aria-hidden="true"><use href="#i-more"></use></svg>
+          </button>
+        </div>
+        <div id="readerMoreMenu" class="reader-more-menu" role="menu" aria-label="阅读页更多操作" hidden>
+          <button class="reader-more-item" type="button" role="menuitem" data-action="open-export">
+            <span class="reader-more-icon" aria-hidden="true"><svg class="icon"><use href="#i-image"></use></svg></span>
+            <span class="reader-more-text"><span class="reader-more-title">导出 PNG 长图</span><span class="reader-more-sub">1080 px 高清 · 整篇本地生成</span></span>
+          </button>
         </div>
         <div id="progressTrack" class="progress-track reader-only" aria-hidden="true"><div id="progressFill" class="progress-fill"></div></div>
       </header>
@@ -403,6 +412,60 @@
     </section>
   </div>
 
+  <div id="exportOverlay" class="overlay sheet-overlay export-overlay" hidden>
+    <div class="overlay-backdrop" data-export-close></div>
+    <section class="appearance-sheet export-sheet" role="dialog" aria-modal="true" aria-labelledby="exportHeading">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <div>
+          <div class="panel-eyebrow">PNG LONG IMAGE</div>
+          <h2 id="exportHeading">导出长图</h2>
+        </div>
+        <button id="exportCloseBtn" class="icon-btn" type="button" data-export-close aria-label="关闭导出面板" title="关闭">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <div class="sheet-body export-body">
+        <div class="export-doc">
+          <div id="exportDocTitle" class="export-doc-title"></div>
+          <p class="export-doc-meta">整篇文档 · 超长自动分成多张 PNG · 不含顶栏、目录和操作按钮</p>
+        </div>
+        <div class="setting-group">
+          <div class="setting-label">成图样式</div>
+          <div id="exportStyleSegmented" class="segmented" role="group" aria-label="成图样式">
+            <button class="seg-btn export-style-btn" type="button" data-export-style="paper" aria-pressed="true">
+              <svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg><span>纸白高清</span>
+            </button>
+            <button class="seg-btn export-style-btn" type="button" data-export-style="current" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-moon"></use></svg><span>沿用当前外观</span>
+            </button>
+          </div>
+          <p id="exportStyleHint" class="setting-hint export-style-hint"></p>
+        </div>
+        <div class="setting-group export-spec">
+          <div class="export-spec-row"><span>目标宽度</span><strong>1080 px（固定）</strong></div>
+          <div class="export-spec-row"><span>正文与代码</span><strong>38 px · 32 px</strong></div>
+          <div class="export-spec-row"><span>单张高度上限</span><strong>30000 px</strong></div>
+          <div class="export-spec-row"><span>超长处理</span><strong>自动多张 · 不裁切</strong></div>
+        </div>
+        <div id="exportIssues" class="export-issues" role="status" hidden>
+          <div class="export-issues-title">
+            <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg><span>导出前请留意</span>
+          </div>
+          <ul id="exportIssuesList" class="export-issues-list"></ul>
+          <p class="export-issues-note">这些问题会按阅读页的占位或源码导出。你可以先修正，或仍然生成。</p>
+        </div>
+        <div id="exportStatus" class="export-status" role="status" aria-live="polite" hidden></div>
+        <div class="export-actions">
+          <button id="exportGenerateBtn" class="btn btn-primary btn-block export-generate-btn" type="button" data-export-action="generate">
+            <svg class="icon" aria-hidden="true"><use href="#i-image"></use></svg><span id="exportGenerateLabel">生成并存入相册</span>
+          </button>
+          <p class="export-footnote">默认存入相册 Pictures/Quilldove；超长自动分成多张，不会修改原 Markdown。</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <div id="confirmOverlay" class="overlay confirm-overlay" hidden>
     <div class="overlay-backdrop" data-action="confirm-cancel"></div>
     <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
@@ -453,6 +516,8 @@
   <div id="editorRoot"></div>
 
   <script src="js/vendor.js"></script>
+  <script src="js/render-core.js"></script>
+  <script src="js/export-ui.js"></script>
   <script src="js/app.js"></script>
   <script src="js/editor.js"></script>
   <script src="js/updater.js"></script>
