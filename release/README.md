@@ -1,16 +1,16 @@
 # 版本校验信息
 
-## Quilldove v2.2.0
+## Quilldove v2.3.0
 
-- 文件：`Quilldove-v2.2.0.apk`
-- 大小：7,731,666 字节（约 7.37 MiB）
-- SHA-256：`b5911ea72f9a24c274d9aff4cc6d0c100238eddb14b8cdeb2e2d96a5c210b8da`
+- 文件：`Quilldove-v2.3.0.apk`
+- 大小：7,797,568 字节（约 7.44 MiB）
+- SHA-256：`97a3aaaecbf707631a99a657fa49e39e3fe136680be9ad7212f8197b4ddd7740`
 - 系统要求：Android 8.0（API 26）及以上；手机 / 平板通用
-- 版本：versionName `2.2.0`、versionCode `20200`
+- 版本：versionName `2.3.0`、versionCode `20300`
 - 包名：`io.github.oscolligraph.quilldove`
 - 签名：APK Signature Scheme v2 + v3；发布证书 SHA-256 指纹 `fbe1b1b7a979fcc00810183bf75a419d1792c095dcc4d40ae485d02c27828065`
 
-正式版 APK 仅作为 GitHub Releases 的二进制附件分发，不提交到 Git 仓库。把下载的 `Quilldove-v2.2.0.apk` 放到本目录后，可执行：
+正式版 APK 仅作为 GitHub Releases 的二进制附件分发，不提交到 Git 仓库。把下载的 `Quilldove-v2.3.0.apk` 放到本目录后，可执行：
 
 ```bash
 sha256sum -c SHA256SUMS.txt
@@ -19,12 +19,12 @@ sha256sum -c SHA256SUMS.txt
 Windows PowerShell：
 
 ```powershell
-(Get-FileHash .\Quilldove-v2.2.0.apk -Algorithm SHA256).Hash
+(Get-FileHash .\Quilldove-v2.3.0.apk -Algorithm SHA256).Hash
 ```
 
-上述信息对应使用正式发布密钥签名的本地 2.2.0 候选构建（尚未发布到 GitHub Release）。改动源码或重新构建都会改变 APK 的哈希。
+上述信息对应使用正式发布密钥签名的本地 2.3.0 候选构建（尚未发布到 GitHub Release）。改动源码或重新构建都会改变 APK 的哈希。
 
 - 安装与使用：[../docs/USER_GUIDE.md](../docs/USER_GUIDE.md)
-- 从 2.1.0 / 2.0.0 升级：沿用同一把发布签名密钥，可直接在应用内下载安装并保留本地文档、设置与文件夹授权。
-- 本版更新：见 [../CHANGELOG.md](../CHANGELOG.md) 的 v2.2.0 条目（内联代码换行、自动多张、存入相册）。
+- 从 2.2.0 / 2.1.0 / 2.0.0 升级：沿用同一把发布签名密钥，可直接在应用内下载安装并保留本地文档、设置与文件夹授权。
+- 本版更新：见 [../CHANGELOG.md](../CHANGELOG.md) 的 v2.3.0 条目（Word / PDF 文档导出、跟随系统深浅色修复）。
 - 从 1.x 升级须知：见 [../CHANGELOG.md](../CHANGELOG.md) 与用户指南；2.0.0 的签名与旧版“墨笺 1.0.0”不同，需要卸载旧版后重新安装一次。

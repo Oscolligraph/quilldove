@@ -99,7 +99,7 @@
             <span>检查更新</span>
             <span id="updateBadge" class="update-badge" role="status" aria-label="发现新版本" hidden></span>
           </button>
-          <span class="side-version">v2.0</span>
+<span class="side-version">v2.3.0</span>
         </div>
       </div>
     </aside>
@@ -140,8 +140,8 @@
         </div>
         <div id="readerMoreMenu" class="reader-more-menu" role="menu" aria-label="阅读页更多操作" hidden>
           <button class="reader-more-item" type="button" role="menuitem" data-action="open-export">
-            <span class="reader-more-icon" aria-hidden="true"><svg class="icon"><use href="#i-image"></use></svg></span>
-            <span class="reader-more-text"><span class="reader-more-title">导出 PNG 长图</span><span class="reader-more-sub">1080 px 高清 · 整篇本地生成</span></span>
+            <span class="reader-more-icon" aria-hidden="true"><svg class="icon"><use href="#i-file-text"></use></svg></span>
+            <span class="reader-more-text"><span class="reader-more-title">导出文档</span><span class="reader-more-sub">PNG 长图 · Word · PDF · 整篇本地生成</span></span>
           </button>
         </div>
         <div id="progressTrack" class="progress-track reader-only" aria-hidden="true"><div id="progressFill" class="progress-fill"></div></div>
@@ -418,8 +418,8 @@
       <div class="sheet-grabber" aria-hidden="true"></div>
       <div class="sheet-head">
         <div>
-          <div class="panel-eyebrow">PNG LONG IMAGE</div>
-          <h2 id="exportHeading">导出长图</h2>
+          <div id="exportEyebrow" class="panel-eyebrow">PNG LONG IMAGE</div>
+          <h2 id="exportHeading">导出文档</h2>
         </div>
         <button id="exportCloseBtn" class="icon-btn" type="button" data-export-close aria-label="关闭导出面板" title="关闭">
           <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
@@ -428,39 +428,68 @@
       <div class="sheet-body export-body">
         <div class="export-doc">
           <div id="exportDocTitle" class="export-doc-title"></div>
-          <p class="export-doc-meta">整篇文档 · 超长自动分成多张 PNG · 不含顶栏、目录和操作按钮</p>
+          <p id="exportDocMeta" class="export-doc-meta">整篇文档 · 超长自动分成多张 PNG · 不含顶栏、目录和操作按钮</p>
         </div>
-        <div class="setting-group">
-          <div class="setting-label">成图样式</div>
-          <div id="exportStyleSegmented" class="segmented" role="group" aria-label="成图样式">
-            <button class="seg-btn export-style-btn" type="button" data-export-style="paper" aria-pressed="true">
-              <svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg><span>纸白高清</span>
+        <div class="setting-group export-format-group">
+          <div class="setting-label">导出格式</div>
+          <div id="exportFormatSegmented" class="segmented export-format-segmented" role="group" aria-label="导出格式">
+            <button class="seg-btn export-format-btn" type="button" data-export-format="png" aria-pressed="true">
+              <svg class="icon" aria-hidden="true"><use href="#i-image"></use></svg><span>长图 PNG</span>
             </button>
-            <button class="seg-btn export-style-btn" type="button" data-export-style="current" aria-pressed="false">
-              <svg class="icon" aria-hidden="true"><use href="#i-moon"></use></svg><span>沿用当前外观</span>
+            <button class="seg-btn export-format-btn" type="button" data-export-format="word" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-file-text"></use></svg><span>Word</span>
+            </button>
+            <button class="seg-btn export-format-btn" type="button" data-export-format="pdf" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-file-text"></use></svg><span>PDF</span>
             </button>
           </div>
-          <p id="exportStyleHint" class="setting-hint export-style-hint"></p>
+          <p class="setting-hint export-format-hint">长图为图片；Word 可编辑；PDF 适合直接分享或打印。</p>
         </div>
-        <div class="setting-group export-spec">
-          <div class="export-spec-row"><span>目标宽度</span><strong>1080 px（固定）</strong></div>
-          <div class="export-spec-row"><span>正文与代码</span><strong>38 px · 32 px</strong></div>
-          <div class="export-spec-row"><span>单张高度上限</span><strong>30000 px</strong></div>
-          <div class="export-spec-row"><span>超长处理</span><strong>自动多张 · 不裁切</strong></div>
+        <div id="exportPngOptions">
+          <div class="setting-group">
+            <div class="setting-label">成图样式</div>
+            <div id="exportStyleSegmented" class="segmented" role="group" aria-label="成图样式">
+              <button class="seg-btn export-style-btn" type="button" data-export-style="paper" aria-pressed="true">
+                <svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg><span>纸白高清</span>
+              </button>
+              <button class="seg-btn export-style-btn" type="button" data-export-style="current" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-moon"></use></svg><span>沿用当前外观</span>
+              </button>
+            </div>
+            <p id="exportStyleHint" class="setting-hint export-style-hint"></p>
+          </div>
+          <div class="setting-group export-spec">
+            <div class="export-spec-row"><span>目标宽度</span><strong>1080 px（固定）</strong></div>
+            <div class="export-spec-row"><span>正文与代码</span><strong>38 px · 32 px</strong></div>
+            <div class="export-spec-row"><span>单张高度上限</span><strong>30000 px</strong></div>
+            <div class="export-spec-row"><span>超长处理</span><strong>自动多张 · 不裁切</strong></div>
+          </div>
+        </div>
+        <div id="exportDocSpec" class="setting-group export-spec export-doc-spec" hidden>
+          <div class="export-doc-spec-head">
+            <span class="setting-label">固定规格</span>
+            <span class="export-spec-badge">A4 纵向</span>
+          </div>
+          <div class="export-spec-row"><span>纸张</span><strong>A4 纵向 · 210 × 297 mm</strong></div>
+          <div class="export-spec-row"><span>页边距</span><strong>上下 2.54 cm · 左右 3.18 cm</strong></div>
+          <div class="export-spec-row"><span>配色</span><strong>白底黑字 · Word 常规色</strong></div>
+          <div class="export-spec-row"><span>正文</span><strong>五号 10.5 pt · 1.5 倍行距</strong></div>
+          <div class="export-spec-row"><span>标题</span><strong>黑色加粗 · 层级递减</strong></div>
+          <div class="export-spec-row"><span id="exportDocFeatureLabel">Word 可编辑</span><strong id="exportDocFeatureValue">标题带大纲级别</strong></div>
         </div>
         <div id="exportIssues" class="export-issues" role="status" hidden>
           <div class="export-issues-title">
             <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg><span>导出前请留意</span>
           </div>
           <ul id="exportIssuesList" class="export-issues-list"></ul>
-          <p class="export-issues-note">这些问题会按阅读页的占位或源码导出。你可以先修正，或仍然生成。</p>
+          <p id="exportIssuesNote" class="export-issues-note">这些问题会按阅读页的占位或源码导出。你可以先修正，或仍然生成。</p>
         </div>
         <div id="exportStatus" class="export-status" role="status" aria-live="polite" hidden></div>
         <div class="export-actions">
           <button id="exportGenerateBtn" class="btn btn-primary btn-block export-generate-btn" type="button" data-export-action="generate">
             <svg class="icon" aria-hidden="true"><use href="#i-image"></use></svg><span id="exportGenerateLabel">生成并存入相册</span>
           </button>
-          <p class="export-footnote">默认存入相册 Pictures/Quilldove；超长自动分成多张，不会修改原 Markdown。</p>
+          <p id="exportFootnote" class="export-footnote">默认存入相册 Pictures/Quilldove；超长自动分成多张，不会修改原 Markdown。</p>
         </div>
       </div>
     </section>

@@ -1,6 +1,6 @@
 # 架构说明
 
-Quilldove 2.2.0 是一个 **Android 原生外壳 + 完全本地加载的 Web UI**。它没有服务端，也没有运行时下载网页资源的逻辑；所有渲染库、字体、脚本都在 APK 内。
+Quilldove 2.3.0 是一个 **Android 原生外壳 + 完全本地加载的 Web UI**。它没有服务端，也没有运行时下载网页资源的逻辑；所有渲染库、字体、脚本都在 APK 内。
 
 ```
 app/src/main/
@@ -10,27 +10,34 @@ app/src/main/
 │   ├── AppStore.java            SAF 访问、书架扫描、读写、设置与最近记录
 │   ├── UpdateManager.java       GitHub Releases 检查、下载、校验、安装 Intent
 │   ├── ExportManager.java       独立导出 WebView、安全分页、切片取像素、流式 PNG、相册保存（Android 8/9 回退 SAF）与生命周期
+│   ├── DocumentExportManager.java  独立文档导出 WebView、Word 构建回传、PDF 打印、MediaStore 保存与生命周期
 │   ├── PngStreamEncoder.java    不持有整张长图的分块 RGB PNG 流式编码器
 │   ├── PngValidator.java        校验导出 PNG 的签名、尺寸、块 CRC 与结束块
-│   └── UpdateFileProvider.java  只读暴露已下载 APK 的 ContentProvider
+│   ├── UpdateFileProvider.java  只读暴露已下载 APK 的 ContentProvider
+│   └── java/android/print/DocExportPrintCallbacks.java  打印回调兼容封装（与 io.github 包同级的源根）
 ├── res/                         values + 各 API 级别的 adaptive icon
 └── assets/www/
     ├── index.html               单页骨架、SVG 图标、阅读/更新面板
     ├── export.html              长图导出专用离线排版页
+    ├── doc-export.html          Word / PDF 导出专用离线排版与打印页
     ├── css/app.css              设计 token、布局、阅读、外观面板、更新面板、导出面板
     ├── css/markdown.css         Markdown 正文排版、代码、表格、Mermaid、KaTeX
     ├── css/editor.css           全屏编辑器、工具栏、弹窗、更近面板
     ├── css/export.css           固定 1080 px 的纸白 / 当前外观导出排版与审计样式
+    ├── css/doc-export.css       A4 文档版式（@page 边距、字体、表格、公式与打印分页）
     ├── css/katex.min.css + css/fonts/
     ├── fonts/                   Noto Serif SC 分片、JetBrains Mono 分片、fonts.css
     ├── js/vendor.js             markdown-it、插件、highlight.js、KaTeX、DOMPurify（打包产物）
     ├── js/mermaid.min.js        Mermaid
     ├── js/render-core.js        阅读页与导出页共用的 Markdown 清洗 / 渲染规则
+    ├── js/docx-writer.js        OOXML DOCX 写入器（样式、编号、表格、图片、链接、OMML）
+    ├── js/math-omml.js          KaTeX MathML → Word OMML 转换
+    ├── js/doc-export.js         Word / PDF 导出页：快照排版、Word 构建分块回传、触发 PDF 打印
     ├── js/app.js                主应用：状态、路由/视图、渲染、阅读、搜索、目录、外观、桥接
     ├── js/editor.js             自研 contenteditable 富文本 ↔ Markdown 编辑器
     ├── js/updater.js            更新面板状态机
     ├── js/export.js             导出页：排版、等字体 / 图表、预检、缩放与切片取景
-    └── js/export-ui.js          阅读页导出面板：样式选项、预检确认、进度与结果提示
+    └── js/export-ui.js          阅读页导出面板：PNG / Word / PDF 格式选择、预检确认、进度与结果提示
 ```
 
 ## 1. 原生层
@@ -56,6 +63,14 @@ app/src/main/
   `Pictures/Quilldove`。Android 8/9 只有单张，仍通过 `REQ_EXPORT_SAVE` 的 `ACTION_CREATE_DOCUMENT` 交回
   `ExportManager.onSavePickerResult(uri)`。`onPause`、按返回、旋转（`onConfigurationChanged`）或销毁时取消进行中的导出并清理
   临时文件；旧系统保存选择器打开期间单独处理，以免把正常的系统选择当成切后台。
+- 文档导出：持有 `DocumentExportManager`，由 `Bridge.startDocumentExport(payloadJson)` 启动 Word / PDF 导出；
+  `onActivityResult` 把 `REQ_DOC_EXPORT_SAVE`（1006）转给 `onSavePickerResult`；`onStop`、`onConfigurationChanged`、
+  返回键与 `onDestroy` 分别调用 `onHostStop`、`onHostConfigurationChanged`、`handleBack`、`destroy`。导出期间切后台、
+  旋转或取消都会终止会话并删除缓存临时文件。
+- 跟随系统：`systemDarkFromConfig()` 只读 `Configuration.uiMode & UI_MODE_NIGHT_MASK`；在启动、`onResume`、
+  `onConfigurationChanged` 与 `getSystemTheme` 桥接读取时更新，并通过 `{type:"systemTheme", dark:boolean}` 通知网页
+  （`lastSystemTheme` 去重）。同时关闭 WebView 强制暗色（API 29–32 `setForceDark(FORCE_DARK_OFF)`，API 33+
+  `setAlgorithmicDarkeningAllowed(false)`），启动窗口底色按已保存主题选取（浅色 `#F4F0E7` / 深色 `#121313`）。
 - 对外 Intent：
   - `ACTION_VIEW`（`content://` Markdown 文本文件）→ `AppStore.openUri`，可作为只读文档打开；
   - `ACTION_SEND`（`text/plain`）→ 取 `EXTRA_TEXT` 作为 `分享的文本`，仅存在内存的最近列表，不自动写文件。
@@ -160,6 +175,8 @@ app/src/main/
 | `removeFolder(folderId)` / `clearRecents()` | 只撤销书架记录 / 清空最近，不删除用户磁盘文件；完成后返回 bootstrap |
 | `setAutoCheck(enabled)` / `checkForUpdates()` / `checkForUpdatesAuto()` / `downloadUpdate()` / `cancelUpdateDownload()` / `installUpdate()` | 更新管理器控制；结果通过 `update` 事件（`type:'update', stage, ...`）回到 JS |
 | `startExport(payloadJson)` | 以当前文档快照启动一次长图导出；通过原生 `exportResult` 事件通知完成、取消或失败（详见 2.5） |
+| `startDocumentExport(payloadJson)` | 以文档快照启动一次 Word / PDF 导出；通过原生 `exportResult` 事件通知完成、取消或失败（详见 2.6） |
+| `getSystemTheme(): String` | 返回原生 `Configuration.uiMode` 当前值 `"dark"` / `"light"`，供「跟随系统」初始化与校正 |
 
 Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentData` 含 `title/name/markdown/folderId/folderName/relativePath/pathLabel/source/key/uriString/fragment/size/modified/writable`。
 
@@ -194,7 +211,40 @@ Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentD
    会话，避免取消与成功回调竞争留下孤儿图片。取消、切后台、旋转、编码/保存异常都保留原 Markdown 并回到面板提示，不自动打开或分享。
    Android 8/9 仅允许单张，仍走 `ACTION_CREATE_DOCUMENT` 选择保存位置；多张文档会明确拒绝并提示升级系统。无新增存储权限，也不使用网络。
 
-### 2.6 视图切换与返回栈
+### 2.6 文档导出（Word / PDF）
+
+文档导出复用隔离导出页模式，使用 `doc-export.html`、`doc-export.js`、`docx-writer.js`、`math-omml.js` 与 `DocumentExportManager.java`：
+
+1. **面板与快照**：`export-ui.js` 在「导出文档」面板中提供「长图 PNG / Word / PDF」三选一（默认 PNG）；`buildPayload()`
+   按格式生成 `{format:"word"|"pdf", title, markdown, folderId, relativePath, tokens, settings, allowMermaidFallback, …}`，
+   通过 `Android.startDocumentExport()` 交给原生。图片占位、公式降级等会先进入预检提示。
+2. **隔离排版**：`DocumentExportManager` 在主界面之上叠加隐藏的 `AndroidDocExport` 桥接 WebView（只放行
+   `file:///android_asset/www/` 导出资产与受控 data 资源），加载 `doc-export.html` 并拉取 `getPayload()`。JS 使用共享
+   `render-core` 渲染正文；Word 目标把 Mermaid 渲染为 PNG 图片，公式的 KaTeX MathML 交给
+   `QuilldoveMathOmml.mathmlToOmmlString()` 转为 OMML（不支持/失败时保留 TeX 文本并计入预检）；PDF 目标直接使用
+   打印页 CSS `@page` 定义的 A4 版式。
+3. **Word 流式回传**：`QuilldoveDocx.build(article,{title})`（`docx-writer.js`）在浏览器内生成完整 OOXML ZIP
+   （`[Content_Types].xml`、rels、styles、numbering、document.xml、media 等），返回 `{bytes, blocks, warnings, stats}`。
+   `doc-export.js` 以 base64 分块调用 `AndroidDocExport.writeChunk()`；原生线程安全地追加写入私有缓存
+   `doc-export-<token>.docx`，完成后调用 `ready(meta)`；`verifyAndSaveWord()` 校验 ZIP 必需条目与 XML 结构，
+   Android 10+ 通过 MediaStore 写入 `Download/Quilldove`（`IS_PENDING`，重名系统自动编号），Android 8/9 用
+   `ACTION_CREATE_DOCUMENT` 交回 `onSavePickerResult`。
+4. **PDF 打印**：`ready(meta)` 后以 `WebView.createPrintDocumentAdapter()` 打印同一导出页：`PrintAttributes` 指定
+   ISO A4、彩色、300 dpi、原生边距为零（页边距完全来自 CSS `@page`），`DocExportPrintCallbacks` 适配 Android 各版本
+   的打印回调；写到私有缓存 PDF 后检查 `%PDF-` / `%%EOF`、用 `PdfRenderer` 读取页数（上限 300 页），再走同一个
+   `saveValidated()` 保存。校验与复制在单线程 IO executor；`sessionToken`、`active`、`destroyed` 防止旧会话回调。
+5. **生命周期与清理**：返回键/取消按钮、`onStop`（切后台）、`onConfigurationChanged`（旋转）都会取消当前会话、
+   删除缓存临时文件并回 `exportResult` 的取消/失败提示；原 Markdown 不变。成功事件含 `format`、`fileName`、`bytes`、
+   `savedToDownloads`、`pageCount` 等，面板据此显示结果并可重试。
+
+规格：`doc-export.css` 固定 A4 纵向（`@page` 边距 25.4 mm / 31.8 mm）、正文 `Noto Serif SC` + `Times New Roman`
+10.5 pt / 1.5 行距、标题 `Noto Sans CJK SC` 黑体加粗（H1–H6：18 / 16 / 14 / 12 / 11 / 10.5 pt）、代码 `JetBrains Mono`、
+表格浅灰表头与灰边、链接蓝色；`docx-writer.js` 使用同一组规格（twips：A4 11906 × 16838、页边距 1440 / 1803、
+版心 8300 等）。Word / PDF 输出不读取当前主题 token，浅色或深色外观下内容一致。PDF 由 Chromium 打印生成：
+中文为 Type3 字形过程、拉丁与 KaTeX 为子集 TrueType，文字可提取（PyMuPDF 验证可搜索）；外部链接与脚注引用/回链
+是链接注释。Word 保留可编辑 OMML（不支持的公式降级为 TeX 文本）；普通脚注以正文文本输出，不是 Word 原生脚注。
+
+### 2.7 视图切换与返回栈
 
 - 顶层视图：`home`（书架/欢迎 + 最近 + 文件夹）、`folder`（某个已授权文件夹的文档列表）、`reader`（阅读）、`editor`（全屏编辑覆盖层）。桌面宽屏（>980px）固定侧栏，手机窄屏用抽屉。
 - 顺序：`reader` 返回 → 来源文件夹（若从文件夹打开）或首页；`home` 返回 → JS 返回 `exit`，Activity 退出。
@@ -206,17 +256,27 @@ Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentD
 - `AndroidManifest.xml`：`minSdkVersion 26`、`targetSdkVersion 34`、`versionCode` / `versionName` 由构建参数注入（脚本根据 `VERSION` 计算）；包名 `io.github.oscolligraph.quilldove`；权限为 `INTERNET`、`ACCESS_NETWORK_STATE`（仅更新检查/下载）与 `REQUEST_INSTALL_PACKAGES`（安装应用内更新）；`usesCleartextTraffic="false"`、`allowBackup="false"`；`UpdateFileProvider` 用 `android:exported="false"`、`grantUriPermissions="true"`；主 Activity `exported=true`、`launchMode="singleTask"`，带 `VIEW`（content markdown 等）和 `SEND`（text/plain）intent-filter。
 - 资源：自适应图标 `mipmap-anydpi-v26` 与 `mipmap-anydpi-v33`（monochrome），manifest 中 `android:icon`/`roundIcon`；明暗主题资源仅用于启动窗口背景。
 - 测试：`tests/smoke.mjs` 用 Node + Playwright-Core 驱动系统 Edge/Chrome，本地静态 HTTP 服务器加载仓库内 `app/src/main/assets/www`，注入模拟的 `window.Android` 与 `window.__bridge.receive`，共 **29 项**，覆盖首页 / 更新状态机 / 阅读 / 编辑 / 保存 / 主题 / 移动端布局，以及长图导出的短文档高度、预检、超限、长行内代码自动换行与样式保持、43 节文档安全自动分页、超页数拒绝和相册结果状态。
+  2.3 的 Word / PDF 导出与主题联动由仓库外验收脚本覆盖：浏览器内 DOCX 结构 / OMML / 样式检查、PDF 的 A4 / 分页 / 搜索 / 链接检查、
+  Microsoft Word 16.0 打开无修复提示、PyMuPDF 渲染、Android 15 手机模拟器端到端导出与生命周期测试（详见 CHANGELOG 与验收记录）。
 
-## 4. 已知边界（2.2.0）
+## 4. 已知边界（2.3.0）
 
-- 无云同步、无 PDF 导出、无直接调用系统分享的入口。PNG 长图单张最高 1080 × 30000 px；Android 10+ 超长按安全内容边界自动分成最多
+- 无云同步、无直接调用系统分享的入口。PNG 长图单张最高 1080 × 30000 px；Android 10+ 超长按安全内容边界自动分成最多
   20 张并存入相册 `Pictures/Quilldove`；单个不可分割块超过 30000 px 或超过 20 张会拒绝并说明原因。Android 8/9 只能通过保存位置
   选择器另存单张，多张文档会提示升级系统。网页版只作为本地预览 / 自动测试目标，不是发布用途的 Chrome 扩展。
+- Word / PDF 文档导出固定 A4 纵向、白底黑字的常规文档配色，内容不受阅读主题影响；不提供页眉、页脚、页码或自动目录。
+  PDF 由 Chromium 打印生成：页面实测 594.96 × 841.92 pt（约 209.89 × 297.01 mm，系统取整）；中文以 Type3 字形子集嵌入，
+  数学仍为子集 TrueType；文字可搜索（PyMuPDF 验证），不含标签化 PDF 的无障碍语义；第三方 PDF 阅读器上的选字 / 搜索表现未逐一验证。
+  Word 的普通脚注按正文文本输出，页内锚点与脚注引用为普通文本，仅 `http(s)` / `mailto` 为可点击超链接；公式转换覆盖常用语法，
+  不支持的命令保留为 TeX 文本；仅用 Microsoft Word 16.0 验证，WPS / LibreOffice 未验证。Android 8/9 的保存与打印回退分支
+  只做了源码与构建检查，未做旧系统真机运行验证。
+- 跟随系统的修复以原生 `Configuration.uiMode` 为唯一来源，已在 Android 15 模拟器验证冷启动、系统深浅切换、后台恢复与手动模式隔离；
+  未连接真实小米 / MIUI 手机，真机效果需确认。
 - 长图导出完全离线：在线图片显示占位；单个文件模式没有同目录授权，相对路径本地图片也会显示占位；读取失败的图片与失败的 Mermaid
   在用户确认后按阅读页的占位 / 源码导出。超宽图表或公式、溢出、找不到安全分页点会拒绝导出，不会偷偷缩字或裁切；动图只取静止一帧。
 - 导出清晰度针对 Quilldove 自己排出的文字（默认 1080 px 宽、正文 38 px）；原始本地图片中已有的模糊、被压缩或巨大缩小图内文字，匿名 PNG 内嵌的
   外部图片不会因此凭空变清晰。不同设备对系统无衬线（黑体）字体的字宽可能有细微差异。
 - 富文本编辑器是自研 `contenteditable` 方案，不是完整的块编辑引擎：公式编辑、脚注 / 复杂 HTML 需源码模式；不承诺所有 Markdown 往返逐字节无损。
 - 应用内更新需要自己发布一个正式 GitHub Release 并附有同签名密钥构建的更高版本 APK；在不稳定网络或 GitHub 被限流时只会显示错误与重试。
-- 真实设备未逐一验证；已通过 Android 15 x86_64 手机与平板模拟器上的安装、新建、保存、重开、编辑覆盖保存、主题、分享等原生冒烟验证。2.1 的长图导出在 Android 15 手机模拟器上验证了纸白 / 深色成图、预检确认、短文档、长文档、近上限、超限拒绝、生成中取消与切后台清理；2.2 在同一模拟器验证了长行内代码换行、43 节文档安全分成 1080 × 16151 / 1080 × 15950 两张并直接进入相册、短文档单张、深色外观、取消 / 切后台 / 旋转清理。Android 8/9 的旧系统保存与多张拒绝分支仅通过源码与构建检查，未做真机运行验证。
+- 真实设备未逐一验证；已通过 Android 15 x86_64 手机与平板模拟器上的安装、新建、保存、重开、编辑覆盖保存、主题、分享等原生冒烟验证。2.1 的长图导出在 Android 15 手机模拟器上验证了纸白 / 深色成图、预检确认、短文档、长文档、近上限、超限拒绝、生成中取消与切后台清理；2.2 在同一模拟器验证了长行内代码换行、43 节文档安全分成 1080 × 16151 / 1080 × 15950 两张并直接进入相册、短文档单张、深色外观、取消 / 切后台 / 旋转清理。2.3 在同一手机模拟器验证了 Word / PDF 导出、重名自动编号、取消 / 切后台 / 旋转清理、暗色与浅色导出结果一致，以及跟随系统在冷启动、系统深浅切换与后台恢复时联动。Android 8/9 的旧系统保存与多张拒绝分支仅通过源码与构建检查，未做真机运行验证；小米 / MIUI 真机未验证。
 - 应用的 `targetSdk 34`；未来的 Android 版本可能要求更新 targetSdk 与 edge-to-edge 行为适配。

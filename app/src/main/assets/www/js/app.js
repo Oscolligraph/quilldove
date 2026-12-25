@@ -8,7 +8,7 @@
 
   const NATIVE = !!(window.Android && typeof window.Android.getBootstrap === 'function');
   const APP_TITLE = 'Quilldove';
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
   const THEME_STORAGE = 'quilldove_settings';
   const WELCOME_STORAGE = 'quilldove_welcomed';
 
@@ -371,9 +371,39 @@ const APP_VERSION = '2.2.0';
   // ---------------------------------------------------------------------------
 
   let mediaDark = null;
+  let systemDark = null;
+
+  // 原生 uiMode 才是跟随系统模式的唯一真源：部分系统 WebView 的
+  // prefers-color-scheme 会滞后或停留在旧值，因此 App 内优先使用桥接值，
+  // 仅在无桥的浏览器预览中退回 matchMedia。
+  function readNativeSystemTheme() {
+    if (!NATIVE) return null;
+    const raw = bridgeCall('getSystemTheme');
+    if (raw === 'dark') return true;
+    if (raw === 'light') return false;
+    return null;
+  }
+
+  function systemThemeDark() {
+    if (typeof systemDark === 'boolean') return systemDark;
+    return !!(mediaDark && mediaDark.matches);
+  }
+
+  function applySystemThemeValue(value) {
+    let next = null;
+    if (value === 'dark' || value === true) next = true;
+    else if (value === 'light' || value === false) next = false;
+    if (next === null || next === systemDark) return;
+    systemDark = next;
+    if (settings.theme !== 'system') return;
+    const oldKey = state.lastThemeKey;
+    applyVisualSettings();
+    syncAppearanceUI();
+    afterThemeChange(oldKey);
+  }
 
   function effectiveTheme() {
-    if (settings.theme === 'system') return (mediaDark && mediaDark.matches) ? 'dark' : 'light';
+    if (settings.theme === 'system') return systemThemeDark() ? 'dark' : 'light';
     return settings.theme === 'dark' ? 'dark' : 'light';
   }
 
@@ -602,6 +632,8 @@ const APP_VERSION = '2.2.0';
   }
 
   function onSystemThemeChange() {
+    // App 内由原生 uiMode 事件驱动，WebView 的媒体查询不作为依据。
+    if (NATIVE) return;
     if (settings.theme !== 'system') return;
     const oldKey = state.lastThemeKey;
     applyVisualSettings();
@@ -2451,6 +2483,7 @@ const APP_VERSION = '2.2.0';
         break;
       case 'set-theme': {
         const theme = actionEl.dataset.theme;
+        if (theme === 'system') systemDark = readNativeSystemTheme();
         if (theme === 'light' || theme === 'dark' || theme === 'system') applySettingsPatch({ theme: theme }, { persist: 'now' });
         break;
       }
@@ -2553,6 +2586,10 @@ const APP_VERSION = '2.2.0';
     try {
       if (evt.type === 'update') {
         if (window.QuilldoveUpdater && typeof window.QuilldoveUpdater.onNativeEvent === 'function') window.QuilldoveUpdater.onNativeEvent(evt);
+        return;
+      }
+      if (evt.type === 'systemTheme') {
+        applySystemThemeValue(evt.dark !== undefined ? evt.dark : (evt.theme !== undefined ? evt.theme : evt.value));
         return;
       }
       if (evt.type === 'editDocument' || evt.type === 'saveResult' || evt.type === 'pickerCancelled') {
@@ -2795,6 +2832,7 @@ const APP_VERSION = '2.2.0';
     buildSwatches();
     initMarkdown();
     bindEvents();
+    systemDark = readNativeSystemTheme();
     applyVisualSettings();
     syncAppearanceUI();
     renderHome();
@@ -2837,6 +2875,9 @@ const APP_VERSION = '2.2.0';
       receive: handleNativeEvent,
       handleBack: handleBack,
       themeKey: themeKey,
+      systemThemeState: function () {
+        return { source: typeof systemDark === 'boolean' ? 'native' : 'media', dark: systemThemeDark() };
+      },
       readingUnits: readingUnits,
       toast: toast,
       escapeHtml: escapeHtml,

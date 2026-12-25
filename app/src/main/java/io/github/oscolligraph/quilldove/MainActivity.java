@@ -65,6 +65,7 @@ public final class MainActivity extends Activity {
     private AppStore store;
     private WebView webView;
     private ExportManager exportManager;
+    private DocumentExportManager documentExportManager;
     private UpdateManager updateManager;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile boolean webReady = false;
@@ -73,6 +74,7 @@ public final class MainActivity extends Activity {
     private String pendingFolderMatch = "";
     private String pendingSaveMarkdown = null;
     private String pendingCreateMarkdown = null;
+    private String lastSystemTheme = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -87,7 +89,8 @@ public final class MainActivity extends Activity {
             }
         });
 
-        int parseColor = Color.parseColor((getResources().getConfiguration().uiMode & 48) == 32 ? "#121313" : "#F4F0E7");
+        this.lastSystemTheme = currentSystemTheme();
+        int parseColor = Color.parseColor(initialDarkBackground() ? "#121313" : "#F4F0E7");
         getWindow().setBackgroundDrawable(new ColorDrawable(parseColor));
         FrameLayout frameLayout = new FrameLayout(this);
         this.rootView = frameLayout;
@@ -101,6 +104,13 @@ public final class MainActivity extends Activity {
         setContentView(this.rootView);
         this.exportManager = new ExportManager(this, this.rootView, this.store, this.io,
                 new ExportManager.Listener() {
+                    @Override
+                    public void onExportEvent(JSONObject event) {
+                        MainActivity.this.dispatch(event);
+                    }
+                });
+        this.documentExportManager = new DocumentExportManager(this, this.rootView, this.store, this.io,
+                new DocumentExportManager.Listener() {
                     @Override
                     public void onExportEvent(JSONObject event) {
                         MainActivity.this.dispatch(event);
@@ -125,8 +135,12 @@ public final class MainActivity extends Activity {
         settings.setLoadsImagesAutomatically(true);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setSafeBrowsingEnabled(false);
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            settings.setAlgorithmicDarkeningAllowed(false);
+        } else if (Build.VERSION.SDK_INT >= 29) {
             settings.setForceDark(WebSettings.FORCE_DARK_OFF);
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
             getWindow().setNavigationBarContrastEnforced(false);
             getWindow().setStatusBarContrastEnforced(false);
         }
@@ -174,6 +188,47 @@ public final class MainActivity extends Activity {
         }
         String text = uri.toString();
         return !(text.equals(START_URL) || text.startsWith(ASSET_PREFIX));
+    }
+
+    /**
+     * 系统深浅色只以 Android 配置中的 uiMode 为准，供网页跟随系统模式使用。
+     */
+    private boolean systemDarkFromConfig() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private String currentSystemTheme() {
+        return systemDarkFromConfig() ? "dark" : "light";
+    }
+
+    private boolean initialDarkBackground() {
+        try {
+            JSONObject saved = this.store.getSettings();
+            String mode = saved == null ? "system" : saved.optString("theme", "system");
+            if ("dark".equals(mode)) {
+                return true;
+            }
+            if ("light".equals(mode)) {
+                return false;
+            }
+        } catch (Exception ignored) {
+        }
+        return systemDarkFromConfig();
+    }
+
+    private void dispatchSystemTheme(boolean onlyIfChanged) {
+        String theme = currentSystemTheme();
+        if (onlyIfChanged && theme.equals(this.lastSystemTheme)) {
+            return;
+        }
+        this.lastSystemTheme = theme;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("type", "systemTheme");
+            o.put("dark", "dark".equals(theme));
+            dispatch(o);
+        } catch (Exception ignored) {
+        }
     }
 
     private WebResourceResponse filterRequest(Uri uri) {
@@ -358,6 +413,13 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void startDocumentExport(String payloadJson) {
+            if (MainActivity.this.documentExportManager != null) {
+                MainActivity.this.documentExportManager.startExport(payloadJson);
+            }
+        }
+
+        @JavascriptInterface
         public void saveSettings(String json) {
             try {
                 MainActivity.this.store.saveSettings(new JSONObject(json));
@@ -368,6 +430,11 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void setSystemBars(String mode, String background) {
             MainActivity.this.applySystemBars(mode, background);
+        }
+
+        @JavascriptInterface
+        public String getSystemTheme() {
+            return MainActivity.this.currentSystemTheme();
         }
 
         @JavascriptInterface
@@ -706,6 +773,10 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (this.documentExportManager != null
+                && this.documentExportManager.onSavePickerResult(requestCode, resultCode, data)) {
+            return;
+        }
         if (requestCode == REQ_EXPORT_SAVE) {
             Uri uri = resultCode == RESULT_OK && data != null ? data.getData() : null;
             if (this.exportManager != null) this.exportManager.onSavePickerResult(uri);
@@ -903,6 +974,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        dispatchSystemTheme(true);
         if (this.updateManager != null) {
             this.updateManager.onResume();
         }
@@ -910,6 +982,9 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onStop() {
+        if (this.documentExportManager != null) {
+            this.documentExportManager.onHostStop();
+        }
         if (this.exportManager != null) {
             this.exportManager.onHostStop();
         }
@@ -919,8 +994,12 @@ public final class MainActivity extends Activity {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        dispatchSystemTheme(true);
         if (this.exportManager != null) {
             this.exportManager.onHostConfigurationChanged();
+        }
+        if (this.documentExportManager != null) {
+            this.documentExportManager.onHostConfigurationChanged();
         }
     }
 
@@ -1021,6 +1100,9 @@ public final class MainActivity extends Activity {
         if (this.exportManager != null && this.exportManager.handleBack()) {
             return;
         }
+        if (this.documentExportManager != null && this.documentExportManager.handleBack()) {
+            return;
+        }
         if (this.webView == null || !this.webReady || this.destroyed) {
             super.onBackPressed();
             return;
@@ -1044,6 +1126,9 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         this.destroyed = true;
+        if (this.documentExportManager != null) {
+            this.documentExportManager.destroy();
+        }
         if (this.exportManager != null) {
             this.exportManager.destroy();
         }

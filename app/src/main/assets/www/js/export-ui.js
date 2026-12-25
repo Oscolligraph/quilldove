@@ -1,4 +1,4 @@
-/* Quilldove · PNG long-image export panel (main WebView) */
+/* Quilldove · document export panel (PNG long image / Word / PDF) */
 (function () {
   'use strict';
 
@@ -13,6 +13,7 @@
   let dom = null;
   let isOpen = false;
   let phase = 'idle';             // idle | rendering | done
+  let formatChoice = 'png';       // png | word | pdf
   let styleChoice = 'paper';      // paper | current
   let issuesAcknowledged = false;
   let retryLabel = false;
@@ -29,26 +30,91 @@
     return svg;
   }
 
-  function nativeBridgeReady() {
-    return !!(window.Android && typeof window.Android.startExport === 'function');
+  function nativeBridgeReady(format) {
+    const method = format === 'word' || format === 'pdf' ? 'startDocumentExport' : 'startExport';
+    return !!(window.Android && typeof window.Android[method] === 'function');
+  }
+
+  function formatConfig() {
+    if (formatChoice === 'word') {
+      return {
+        eyebrow: 'WORD DOCUMENT',
+        meta: '整篇文档 · A4 纵向 · 可编辑 Word 文档 · 不含顶栏、目录和操作按钮',
+        featureLabel: 'Word 可编辑',
+        featureValue: '标题带大纲级别',
+        footnote: '默认存入 下载/Quilldove；A4 白底黑字的 Word 文档，不受当前深浅色影响，不会修改原 Markdown。',
+        issuesNote: '这些问题会按占位、源码或原始文本导出。你可以先修正，或仍然导出 Word 文档。',
+        idleLabel: '导出 Word 文档',
+        retryLabel: '重试导出 Word 文档',
+        ackLabel: '仍然导出 Word 文档',
+        renderingLabel: '正在生成 Word 文档…',
+        emptyDetail: '请先写一点内容并保存，再回来导出 Word 文档。',
+        icon: 'i-file-text'
+      };
+    }
+    if (formatChoice === 'pdf') {
+      return {
+        eyebrow: 'PDF DOCUMENT',
+        meta: '整篇文档 · A4 纵向 · 嵌入字体 PDF · 不含顶栏、目录和操作按钮',
+        featureLabel: 'PDF 呈现',
+        featureValue: '内嵌字体 · 可选可搜',
+        footnote: '默认存入 下载/Quilldove；A4 白底黑字的 PDF，不受当前深浅色影响，不会修改原 Markdown。',
+        issuesNote: '这些问题会按占位、源码或原始文本导出。你可以先修正，或仍然导出 PDF 文档。',
+        idleLabel: '导出 PDF 文档',
+        retryLabel: '重试导出 PDF 文档',
+        ackLabel: '仍然导出 PDF 文档',
+        renderingLabel: '正在生成 PDF 文档…',
+        emptyDetail: '请先写一点内容并保存，再回来导出 PDF 文档。',
+        icon: 'i-file-text'
+      };
+    }
+    return {
+      eyebrow: 'PNG LONG IMAGE',
+      meta: '整篇文档 · 超长自动分成多张 PNG · 不含顶栏、目录和操作按钮',
+      featureLabel: '',
+      featureValue: '',
+      footnote: '默认存入相册 Pictures/Quilldove；超长自动分成多张，不会修改原 Markdown。',
+      issuesNote: '这些问题会按阅读页的占位或源码导出。你可以先修正，或仍然生成。',
+      idleLabel: '生成并存入相册',
+      retryLabel: '重试生成并存入相册',
+      ackLabel: '仍然生成并存入相册',
+      renderingLabel: '正在生成…',
+      emptyDetail: '请先写一点内容并保存，再回来生成 PNG 长图。',
+      icon: 'i-image'
+    };
   }
 
   function init(api) {
     ctx = api;
     dom = {
       overlay: $('exportOverlay'),
+      eyebrow: $('exportEyebrow'),
       docTitle: $('exportDocTitle'),
+      docMeta: $('exportDocMeta'),
+      formatButtons: Array.prototype.slice.call(document.querySelectorAll('[data-export-format]')),
       styleButtons: Array.prototype.slice.call(document.querySelectorAll('[data-export-style]')),
       styleHint: $('exportStyleHint'),
+      pngOptions: $('exportPngOptions'),
+      docSpec: $('exportDocSpec'),
+      docFeatureLabel: $('exportDocFeatureLabel'),
+      docFeatureValue: $('exportDocFeatureValue'),
       issues: $('exportIssues'),
       issuesList: $('exportIssuesList'),
+      issuesNote: $('exportIssuesNote'),
+      footnote: $('exportFootnote'),
       status: $('exportStatus'),
       generateBtn: $('exportGenerateBtn'),
       generateLabel: $('exportGenerateLabel'),
+      generateIconUse: document.querySelector('#exportGenerateBtn use'),
       closeBtn: $('exportCloseBtn')
     };
     if (!dom.overlay || !dom.generateBtn) return;
     dom.overlay.addEventListener('click', function (event) {
+      const formatBtn = event.target.closest ? event.target.closest('[data-export-format]') : null;
+      if (formatBtn) {
+        chooseFormat(formatBtn.getAttribute('data-export-format'));
+        return;
+      }
       const styleBtn = event.target.closest ? event.target.closest('[data-export-style]') : null;
       if (styleBtn) {
         chooseStyle(styleBtn.getAttribute('data-export-style'));
@@ -67,20 +133,22 @@
   function open() {
     if (!ctx || !dom) return false;
     if (!ctx.state || ctx.state.view !== 'reader' || !ctx.state.currentDoc) {
-      ctx.toast('请先打开一篇文档，再导出长图。');
+      ctx.toast('请先打开一篇文档，再导出文档。');
       return false;
     }
-    if (!nativeBridgeReady()) {
-      ctx.toast('请在 Quilldove App 中导出清晰长图。');
+    if (!nativeBridgeReady('png')) {
+      ctx.toast('请在 Quilldove App 中导出文档。');
       return false;
     }
     phase = 'idle';
+    formatChoice = 'png';
     styleChoice = 'paper';
     issuesAcknowledged = false;
     retryLabel = false;
     hideIssues();
     clearStatus();
     updateDocInfo();
+    syncFormat();
     syncStyle();
     syncControls();
     dom.overlay.hidden = false;
@@ -123,6 +191,40 @@
     syncControls();
   }
 
+  function chooseFormat(next) {
+    if (phase !== 'idle') return;
+    const value = next === 'word' || next === 'pdf' ? next : 'png';
+    if (value === formatChoice) return;
+    formatChoice = value;
+    issuesAcknowledged = false;
+    retryLabel = false;
+    hideIssues();
+    clearStatus();
+    syncFormat();
+    syncStyle();
+    syncControls();
+  }
+
+  function syncFormat() {
+    if (!dom) return;
+    const cfg = formatConfig();
+    const isPng = formatChoice === 'png';
+    dom.formatButtons.forEach(function (button) {
+      const selected = button.getAttribute('data-export-format') === formatChoice;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+    if (dom.eyebrow) dom.eyebrow.textContent = cfg.eyebrow;
+    if (dom.docMeta) dom.docMeta.textContent = cfg.meta;
+    if (dom.pngOptions) dom.pngOptions.hidden = !isPng;
+    if (dom.docSpec) dom.docSpec.hidden = isPng;
+    if (dom.docFeatureLabel) dom.docFeatureLabel.textContent = cfg.featureLabel;
+    if (dom.docFeatureValue) dom.docFeatureValue.textContent = cfg.featureValue;
+    if (dom.footnote) dom.footnote.textContent = cfg.footnote;
+    if (dom.issuesNote) dom.issuesNote.textContent = cfg.issuesNote;
+    if (dom.generateIconUse) dom.generateIconUse.setAttribute('href', '#' + cfg.icon);
+  }
+
   function syncStyle() {
     if (!dom) return;
     dom.styleButtons.forEach(function (button) {
@@ -141,15 +243,17 @@
   function syncControls() {
     if (!dom) return;
     const locked = phase === 'rendering' || phase === 'done';
+    const cfg = formatConfig();
+    dom.formatButtons.forEach(function (button) { button.disabled = locked; });
     dom.styleButtons.forEach(function (button) { button.disabled = locked; });
     dom.generateBtn.disabled = phase === 'rendering';
     dom.closeBtn.disabled = phase === 'rendering';
     let label;
-    if (phase === 'rendering') label = '正在生成…';
+    if (phase === 'rendering') label = cfg.renderingLabel;
     else if (phase === 'done') label = '完成';
-    else if (retryLabel) label = '重试生成并存入相册';
-    else if (issuesAcknowledged) label = '仍然生成并存入相册';
-    else label = '生成并存入相册';
+    else if (retryLabel) label = cfg.retryLabel;
+    else if (issuesAcknowledged) label = cfg.ackLabel;
+    else label = cfg.idleLabel;
     dom.generateLabel.textContent = label;
   }
 
@@ -170,6 +274,12 @@
       const mermaidFailed = Math.max(Number(st.mermaidErrors) || 0, content.querySelectorAll('.mermaid-error').length);
       if (mermaidFailed > 0) {
         issues.push(mermaidFailed + ' 个 Mermaid 图表在阅读页未能渲染，将以原始代码的形式导出。');
+      }
+      if (formatChoice === 'word' || formatChoice === 'pdf') {
+        const formulaErrors = content.querySelectorAll('.katex-error').length;
+        if (formulaErrors > 0) {
+          issues.push(formulaErrors + ' 处公式在阅读页未能渲染，将按原始文本导出。');
+        }
       }
     } else if (Number(st.mermaidErrors) > 0) {
       issues.push(Number(st.mermaidErrors) + ' 个 Mermaid 图表在阅读页未能渲染，将以原始代码的形式导出。');
@@ -241,6 +351,24 @@
     const doc = ctx.state.currentDoc;
     const settings = ctx.getSettings();
     const title = ctx.displayTitle(doc);
+    const settingsSnapshot = {
+      fontFamily: settings.fontFamily === 'sans' ? 'sans' : 'serif',
+      fontSize: settings.fontSize,
+      accent: settings.accent
+    };
+    if (formatChoice === 'word' || formatChoice === 'pdf') {
+      return {
+        version: 1,
+        format: formatChoice,
+        title: title,
+        suggestedName: title + (formatChoice === 'word' ? '.docx' : '.pdf'),
+        markdown: String(doc.markdown || ''),
+        folderId: doc.folderId || null,
+        relativePath: doc.relativePath || '',
+        allowMermaidFallback: issuesAcknowledged === true,
+        settings: settingsSnapshot
+      };
+    }
     const payload = {
       version: 1,
       title: title,
@@ -252,11 +380,7 @@
       effectiveTheme: document.body.dataset.theme === 'dark' ? 'dark' : 'light',
       tokenSet: styleChoice === 'current' ? collectTokens() : {},
       allowMermaidFallback: issuesAcknowledged === true,
-      settings: {
-        fontFamily: settings.fontFamily === 'sans' ? 'sans' : 'serif',
-        fontSize: settings.fontSize,
-        accent: settings.accent
-      }
+      settings: settingsSnapshot
     };
     payload.tokens = payload.tokenSet;
     delete payload.tokenSet;
@@ -266,6 +390,7 @@
   function generate() {
     if (phase === 'done') { close(); return; }
     if (phase === 'rendering') return;
+    const cfg = formatConfig();
     const st = ctx.state || {};
     const doc = st.currentDoc;
     if (st.view !== 'reader' || !doc) {
@@ -273,7 +398,11 @@
       return;
     }
     if (!String(doc.markdown || '').trim()) {
-      setStatus('error', '没有可导出的正文。', '请先写一点内容并保存，再回来生成 PNG 长图。');
+      setStatus('error', '没有可导出的正文。', cfg.emptyDetail);
+      return;
+    }
+    if (!nativeBridgeReady(formatChoice)) {
+      setStatus('error', '当前版本不支持导出' + (formatChoice === 'word' ? ' Word 文档。' : ' PDF 文档。'), '请更新到包含文档导出功能的最新版本后重试。');
       return;
     }
     let issues = [];
@@ -299,7 +428,8 @@
     retryLabel = false;
     syncControls();
     try {
-      window.Android.startExport(json);
+      if (formatChoice === 'word' || formatChoice === 'pdf') window.Android.startDocumentExport(json);
+      else window.Android.startExport(json);
     } catch (err) {
       phase = 'idle';
       retryLabel = true;
@@ -310,6 +440,10 @@
 
   function onNativeEvent(evt) {
     if (!isOpen || !evt || evt.type !== 'exportResult') return;
+    if (evt.format === 'word' || evt.format === 'pdf') {
+      onDocumentResult(evt, evt.format);
+      return;
+    }
     if (evt.ok) {
       phase = 'done';
       issuesAcknowledged = false;
@@ -339,6 +473,41 @@
     } else {
       retryLabel = true;
       setStatus('error', evt.message || '导出没有完成，请重试。', '没有写入不完整的图片，原 Markdown 没有任何改动。');
+    }
+    syncControls();
+  }
+
+  function onDocumentResult(evt, format) {
+    const isWord = format === 'word';
+    if (evt.ok) {
+      phase = 'done';
+      issuesAcknowledged = false;
+      retryLabel = false;
+      hideIssues();
+      const bytes = Number(evt.bytes) || 0;
+      const fileName = String(evt.fileName || '');
+      const toDownloads = evt.savedToDownloads === true;
+      const location = toDownloads ? '已存入 下载/Quilldove' : '已保存到你选择的位置';
+      const parts = [];
+      if (fileName) parts.push(fileName);
+      if (!isWord) {
+        const pdfPages = Math.max(0, Number(evt.pageCount) || 0);
+        if (pdfPages > 0) parts.push(pdfPages + ' 页');
+      }
+      parts.push(ctx.formatBytes(bytes));
+      parts.push(location);
+      setStatus('success', isWord ? '已保存 Word 文档' : '已保存 PDF 文档', parts.join(' · '));
+      syncControls();
+      return;
+    }
+    phase = 'idle';
+    issuesAcknowledged = false;
+    if (evt.cancelled) {
+      retryLabel = false;
+      setStatus('info', evt.message || '已取消导出，未保存文件。', '原 Markdown 没有任何改动。');
+    } else {
+      retryLabel = true;
+      setStatus('error', evt.message || (isWord ? 'Word 导出没有完成，请重试。' : 'PDF 导出没有完成，请重试。'), '没有写入不完整的文件，原 Markdown 没有任何改动。');
     }
     syncControls();
   }
