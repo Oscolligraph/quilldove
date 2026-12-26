@@ -5,7 +5,9 @@
   "type": "module",
   "description": "Headless UI smoke tests for Quilldove (mock native bridge, no Android required)",
   "scripts": {
-    "test": "node smoke.mjs"
+    "test": "node smoke.mjs && node i18n-smoke.mjs",
+    "test:smoke": "node smoke.mjs",
+    "test:i18n": "node i18n-smoke.mjs"
   },
   "dependencies": {
     "playwright-core": "^1.55.0"

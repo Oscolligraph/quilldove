@@ -35,6 +35,8 @@ import org.json.JSONObject;
  */
 final class AppStore {
     private static final String DEFAULT_ACCENT = "#B54832";
+    private static final String LANGUAGE_ZH_CN = "zh-CN";
+    private static final String LANGUAGE_EN = "en";
     private static final String KEY_FOLDERS = "folders";
     private static final String KEY_RECENTS = "recents";
     private static final String KEY_SETTINGS = "settings";
@@ -152,6 +154,7 @@ final class AppStore {
     private JSONObject sanitizeSettings(JSONObject input) {
         JSONObject out = new JSONObject();
         JSONObject src = input == null ? new JSONObject() : input;
+        String language = normalizeLanguage(src.optString("language", LANGUAGE_ZH_CN));
         String theme = src.optString("theme", "system");
         if (!"light".equals(theme) && !"dark".equals(theme) && !"system".equals(theme)) {
             theme = "system";
@@ -163,6 +166,7 @@ final class AppStore {
         int fontSize = clampInt(src.optInt("fontSize", 17), 14, 24);
         String fontFamily = "sans".equals(src.optString("fontFamily", "serif")) ? "sans" : "serif";
         try {
+            out.put("language", language);
             out.put("theme", theme);
             out.put("accent", accent);
             out.put("fontSize", fontSize);
@@ -170,6 +174,23 @@ final class AppStore {
         } catch (Exception ignored) {
         }
         return out;
+    }
+
+    /**
+     * The only supported UI languages are Simplified Chinese (the default) and English.
+     * Accept the same language tags as the web layer so stored settings and export
+     * payloads normalize identically; any unknown or missing value falls back to Chinese.
+     */
+    static String normalizeLanguage(String language) {
+        if (language == null) return LANGUAGE_ZH_CN;
+        String value = language.trim().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
+        if (value.equals(LANGUAGE_EN) || value.startsWith(LANGUAGE_EN + "-")) return LANGUAGE_EN;
+        if (value.equals("zh") || value.startsWith("zh-")) return LANGUAGE_ZH_CN;
+        return LANGUAGE_ZH_CN;
+    }
+
+    synchronized String getLanguage() {
+        return normalizeLanguage(getSettings().optString("language", LANGUAGE_ZH_CN));
     }
 
     static String normalizeHex(String s) {
@@ -281,10 +302,10 @@ final class AppStore {
         this.prefs.edit().putString(KEY_FOLDERS, folders.toString()).apply();
     }
 
-    private static Folder folderFromJson(JSONObject o) {
+    private Folder folderFromJson(JSONObject o) {
         Folder f = new Folder();
         f.id = o.optString("id", "");
-        f.name = o.optString("name", "文件夹");
+        f.name = o.optString("name", AppText.t(this, "文件夹"));
         f.count = o.optInt("count", 0);
         try {
             f.uri = Uri.parse(o.optString("uri", ""));
@@ -294,7 +315,7 @@ final class AppStore {
         return f;
     }
 
-    private static Folder findFolder(JSONArray folders, String id) {
+    private Folder findFolder(JSONArray folders, String id) {
         if (id == null) {
             return null;
         }
@@ -333,7 +354,7 @@ final class AppStore {
 
     synchronized Folder addFolder(Uri uri, int grantedFlags) throws IOException {
         if (uri == null) {
-            throw new IOException("未选择文件夹。");
+            throw new IOException(AppText.t(this, "未选择文件夹。"));
         }
         int take = grantedFlags & 3;
         if (take == 0) {
@@ -341,7 +362,7 @@ final class AppStore {
         }
         int got = persistGrant(uri, take);
         if ((got & 1) == 0) {
-            throw new IOException("无法保存对这个文件夹的访问权限，请重新选择。");
+            throw new IOException(AppText.t(this, "无法保存对这个文件夹的访问权限，请重新选择。"));
         }
         String name = queryTreeName(uri);
         JSONArray folders = foldersLocked();
@@ -404,7 +425,7 @@ final class AppStore {
                 name = seg;
             }
         }
-        return TextUtils.isEmpty(name) ? "已选文件夹" : name;
+        return TextUtils.isEmpty(name) ? AppText.t(this, "已选文件夹") : name;
     }
 
     private void updateFolderCountLocked(String folderId, int count) {
@@ -455,9 +476,9 @@ final class AppStore {
         return i < 0 ? path : path.substring(i + 1);
     }
 
-    static String normalizeRelPath(String path) throws IOException {
+    String normalizeRelPath(String path) throws IOException {
         if (path == null) {
-            throw new IOException("无效的文件路径。");
+            throw new IOException(AppText.t(this, "无效的文件路径。"));
         }
         String p = path.replace('\\', '/');
         while (p.startsWith("/")) {
@@ -467,12 +488,12 @@ final class AppStore {
             p = p.substring(0, p.length() - 1);
         }
         if (p.isEmpty()) {
-            throw new IOException("无效的文件路径。");
+            throw new IOException(AppText.t(this, "无效的文件路径。"));
         }
         StringBuilder sb = new StringBuilder();
         for (String part : p.split("/", -1)) {
             if (part.isEmpty() || ".".equals(part) || "..".equals(part) || part.indexOf(0) >= 0) {
-                throw new IOException("无效的文件路径。");
+                throw new IOException(AppText.t(this, "无效的文件路径。"));
             }
             if (sb.length() > 0) {
                 sb.append('/');
@@ -494,7 +515,7 @@ final class AppStore {
             }
             while (c.moveToNext()) {
                 if (++counter[0] > MAX_ENTRIES_PER_SCAN) {
-                    throw new IOException("这个文件夹里的内容太多，无法完整读取。");
+                    throw new IOException(AppText.t(this, "这个文件夹里的内容太多，无法完整读取。"));
                 }
                 String id = getStringOrNull(c, 0);
                 String name = getStringOrNull(c, 1);
@@ -509,7 +530,7 @@ final class AppStore {
                     walkTree(treeUri, id, rel, depth + 1, out, counter);
                 } else if (isMarkdownName(name)) {
                     if (out.size() >= MAX_DOCS_PER_FOLDER) {
-                        throw new IOException("这个文件夹里的 Markdown 文档太多，无法完整读取。");
+                        throw new IOException(AppText.t(this, "这个文件夹里的 Markdown 文档太多，无法完整读取。"));
                     }
                     DocEntry d = new DocEntry();
                     d.name = name;
@@ -523,9 +544,9 @@ final class AppStore {
         } catch (IOException e) {
             throw e;
         } catch (SecurityException e) {
-            throw new IOException("没有读取这个文件夹的权限，请重新添加文件夹。");
+            throw new IOException(AppText.t(this, "没有读取这个文件夹的权限，请重新添加文件夹。"));
         } catch (Exception e) {
-            throw new IOException("无法读取这个文件夹。");
+            throw new IOException(AppText.t(this, "无法读取这个文件夹。"));
         } finally {
             if (c != null) {
                 try {
@@ -539,7 +560,7 @@ final class AppStore {
     synchronized FolderScan scanFolder(String folderId) throws IOException {
         Folder folder = getFolderLocked(folderId);
         if (folder == null || folder.uri == null) {
-            throw new IOException("文件夹已不在书架中。");
+            throw new IOException(AppText.t(this, "文件夹已不在书架中。"));
         }
         try {
             String rootId = DocumentsContract.getTreeDocumentId(folder.uri);
@@ -560,7 +581,7 @@ final class AppStore {
         } catch (IOException e) {
             throw e;
         } catch (Exception e) {
-            throw new IOException("无法读取这个文件夹。");
+            throw new IOException(AppText.t(this, "无法读取这个文件夹。"));
         }
     }
 
@@ -617,13 +638,13 @@ final class AppStore {
                 m.mime = getStringOrNull(c, c.getColumnIndex("mime_type"));
                 return m;
             }
-            throw new IOException("无法读取这个文件。");
+            throw new IOException(AppText.t(this, "无法读取这个文件。"));
         } catch (IOException e) {
             throw e;
         } catch (SecurityException e) {
-            throw new IOException("没有读取这个文件的权限，请重新选择文件或文件夹。");
+            throw new IOException(AppText.t(this, "没有读取这个文件的权限，请重新选择文件或文件夹。"));
         } catch (Exception e) {
-            throw new IOException("无法读取这个文件。");
+            throw new IOException(AppText.t(this, "无法读取这个文件。"));
         } finally {
             if (c != null) {
                 try {
@@ -648,9 +669,9 @@ final class AppStore {
             }
             return null;
         } catch (SecurityException e) {
-            throw new IOException("没有读取这个文件夹的权限，请重新添加文件夹。");
+            throw new IOException(AppText.t(this, "没有读取这个文件夹的权限，请重新添加文件夹。"));
         } catch (Exception e) {
-            throw new IOException("读取文件夹时出错。");
+            throw new IOException(AppText.t(this, "读取文件夹时出错。"));
         } finally {
             if (c != null) {
                 try {
@@ -668,14 +689,14 @@ final class AppStore {
             for (String part : rel.split("/")) {
                 id = findChildId(folder.uri, id, part);
                 if (id == null) {
-                    throw new IOException("找不到这个文件，它可能已被移动或重命名。");
+                    throw new IOException(AppText.t(this, "找不到这个文件，它可能已被移动或重命名。"));
                 }
             }
             return id;
         } catch (IOException e) {
             throw e;
         } catch (Exception e) {
-            throw new IOException("无法读取这个文件夹。");
+            throw new IOException(AppText.t(this, "无法读取这个文件夹。"));
         }
     }
 
@@ -686,12 +707,18 @@ final class AppStore {
     synchronized Uri resolveTreeAssetUri(String folderId, String relativePath) throws IOException {
         Folder folder = getFolderLocked(folderId);
         if (folder == null || folder.uri == null) {
-            throw new IOException("文件夹已不在书架中。");
+            throw new IOException(AppText.t(this, "文件夹已不在书架中。"));
         }
         return resolveDocUri(folder, relativePath);
     }
 
-    private static byte[] readLimited(InputStream in, int limit, String label) throws IOException {
+    private static final class SizeLimitException extends IOException {
+        SizeLimitException(String message) {
+            super(message);
+        }
+    }
+
+    private byte[] readLimited(InputStream in, int limit) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream(Math.min(Math.max(limit, 1024), 262144));
         byte[] buf = new byte[65536];
         int total = 0;
@@ -699,7 +726,7 @@ final class AppStore {
         while ((n = in.read(buf)) != -1) {
             total += n;
             if (total > limit) {
-                throw new IOException(label + "超过 " + (limit / 1048576) + " MB，手机上暂时无法处理。");
+                throw new SizeLimitException(AppText.format(this, "文件超过 {0} MB，手机上暂时无法处理。", limit / 1048576));
             }
             out.write(buf, 0, n);
         }
@@ -708,15 +735,15 @@ final class AppStore {
 
     private byte[] readUriBytes(Uri uri, Meta meta, int limit) throws IOException {
         if (meta != null && meta.size > limit) {
-            throw new IOException("文件超过 " + (limit / 1048576) + " MB，手机上暂时无法打开。");
+            throw new IOException(AppText.format(this, "文件超过 {0} MB，手机上暂时无法打开。", limit / 1048576));
         }
         try {
             InputStream in = this.resolver.openInputStream(uri);
             if (in == null) {
-                throw new IOException("无法打开这个文件。");
+                throw new IOException(AppText.t(this, "无法打开这个文件。"));
             }
             try {
-                return readLimited(in, limit, "文件");
+                return readLimited(in, limit);
             } finally {
                 try {
                     in.close();
@@ -724,12 +751,11 @@ final class AppStore {
                 }
             }
         } catch (SecurityException e) {
-            throw new IOException("没有读取这个文件的权限，请重新选择文件或文件夹。");
+            throw new IOException(AppText.t(this, "没有读取这个文件的权限，请重新选择文件或文件夹。"));
+        } catch (SizeLimitException e) {
+            throw e;
         } catch (IOException e) {
-            if (e.getMessage() != null && e.getMessage().contains(" MB")) {
-                throw e;
-            }
-            throw new IOException("读取文件失败，请重试。");
+            throw new IOException(AppText.t(this, "读取文件失败，请重试。"));
         }
     }
 
@@ -869,11 +895,11 @@ final class AppStore {
         Uri uri = resolveDocUri(folder, rel);
         Meta meta = queryMeta(uri);
         if ("vnd.android.document/directory".equals(meta.mime)) {
-            throw new IOException("这是一个文件夹，不能作为文档打开。");
+            throw new IOException(AppText.t(this, "这是一个文件夹，不能作为文档打开。"));
         }
         String name = TextUtils.isEmpty(meta.name) ? lastSegment(rel) : meta.name;
         if (meta.size > MAX_DOC_BYTES) {
-            throw new IOException("文件超过 8 MB，手机上暂时无法打开。");
+            throw new IOException(AppText.format(this, "文件超过 {0} MB，手机上暂时无法打开。", 8));
         }
         byte[] bytes = readUriBytes(uri, meta, MAX_DOC_BYTES);
         DocumentData d = new DocumentData();
@@ -898,19 +924,19 @@ final class AppStore {
     private DocumentData buildFileSchemeDocument(Uri uri, String fragment) throws IOException {
         String path = uri.getPath();
         if (TextUtils.isEmpty(path)) {
-            throw new IOException("无效的文件路径。");
+            throw new IOException(AppText.t(this, "无效的文件路径。"));
         }
         File file = new File(path);
         if (!file.isFile()) {
-            throw new IOException("找不到这个文件。");
+            throw new IOException(AppText.t(this, "找不到这个文件。"));
         }
         if (file.length() > MAX_DOC_BYTES) {
-            throw new IOException("文件超过 8 MB，手机上暂时无法打开。");
+            throw new IOException(AppText.format(this, "文件超过 {0} MB，手机上暂时无法打开。", 8));
         }
         FileInputStream in = new FileInputStream(file);
         byte[] bytes;
         try {
-            bytes = readLimited(in, MAX_DOC_BYTES, "文件");
+            bytes = readLimited(in, MAX_DOC_BYTES);
         } finally {
             try {
                 in.close();
@@ -921,7 +947,7 @@ final class AppStore {
         d.title = stripExtension(file.getName());
         d.name = file.getName();
         d.markdown = decodeText(bytes);
-        d.pathLabel = "单文件";
+        d.pathLabel = AppText.t(this, "单文件");
         d.source = "file";
         d.key = null;
         d.uriString = uri.toString();
@@ -934,21 +960,21 @@ final class AppStore {
 
     private DocumentData buildUriDocument(Uri uri, boolean persistedRead, boolean persistedWrite, String fragment) throws IOException {
         if (uri == null) {
-            throw new IOException("没有选择文件。");
+            throw new IOException(AppText.t(this, "没有选择文件。"));
         }
         if ("file".equals(uri.getScheme())) {
             return buildFileSchemeDocument(uri, fragment);
         }
         Meta meta = queryMeta(uri);
         if ("vnd.android.document/directory".equals(meta.mime)) {
-            throw new IOException("这是一个文件夹，不能作为文档打开。");
+            throw new IOException(AppText.t(this, "这是一个文件夹，不能作为文档打开。"));
         }
         String name = TextUtils.isEmpty(meta.name) ? lastSegment(uri.getLastPathSegment()) : meta.name;
         if (TextUtils.isEmpty(name)) {
-            name = "未命名文档.md";
+            name = AppText.t(this, "未命名文档.md");
         }
         if (meta.size > MAX_DOC_BYTES) {
-            throw new IOException("文件超过 8 MB，手机上暂时无法打开。");
+            throw new IOException(AppText.format(this, "文件超过 {0} MB，手机上暂时无法打开。", 8));
         }
         byte[] bytes = readUriBytes(uri, meta, MAX_DOC_BYTES);
         DocumentData d = new DocumentData();
@@ -970,12 +996,12 @@ final class AppStore {
             d.key = "lib|" + match.folder.id + "|" + match.relativePath;
             d.writable = match.folder.writable;
         } else if (persistedRead) {
-            d.pathLabel = "单文件";
+            d.pathLabel = AppText.t(this, "单文件");
             d.source = "file";
             d.key = "file|" + uri.toString();
             d.writable = persistedWrite;
         } else {
-            d.pathLabel = "分享导入";
+            d.pathLabel = AppText.t(this, "分享导入");
             d.source = "share";
             d.key = null;
             d.writable = false;
@@ -1006,7 +1032,7 @@ final class AppStore {
     synchronized DocumentData loadLibrary(String folderId, String relPath, String fragment) throws IOException {
         Folder folder = getFolderLocked(folderId);
         if (folder == null || folder.uri == null) {
-            throw new IOException("文件夹已不在书架中。");
+            throw new IOException(AppText.t(this, "文件夹已不在书架中。"));
         }
         DocumentData d = buildLibraryDocument(folder, relPath, fragment);
         recordRecentLocked(d);
@@ -1015,23 +1041,23 @@ final class AppStore {
 
     // ------------------------------------------------------------------ write / create
 
-    private static void writeUri(ContentResolver resolver, Uri uri, String markdown) throws IOException {
+    private void writeUri(Uri uri, String markdown) throws IOException {
         byte[] bytes = (markdown == null ? "" : markdown).getBytes(StandardCharsets.UTF_8);
         if (bytes.length > MAX_DOC_BYTES) {
-            throw new IOException("保存后的文档超过 8 MB，暂时无法保存。");
+            throw new IOException(AppText.t(this, "保存后的文档超过 8 MB，暂时无法保存。"));
         }
         OutputStream out = null;
         try {
-            out = resolver.openOutputStream(uri, "wt");
+            out = this.resolver.openOutputStream(uri, "wt");
             if (out == null) {
-                throw new IOException("无法写入这个文件。");
+                throw new IOException(AppText.t(this, "无法写入这个文件。"));
             }
             out.write(bytes);
             out.flush();
         } catch (SecurityException e) {
-            throw new IOException("没有写入这个文件的权限，请另存为新文件，或重新添加文件夹。");
+            throw new IOException(AppText.t(this, "没有写入这个文件的权限，请另存为新文件，或重新添加文件夹。"));
         } catch (IllegalArgumentException e) {
-            throw new IOException("这个位置不支持直接保存，请另存为新文件。");
+            throw new IOException(AppText.t(this, "这个位置不支持直接保存，请另存为新文件。"));
         } finally {
             if (out != null) {
                 try {
@@ -1044,22 +1070,22 @@ final class AppStore {
 
     synchronized DocumentData saveDocument(DocumentData current, String markdown) throws IOException {
         if (current == null) {
-            throw new IOException("当前没有可以保存的文档。");
+            throw new IOException(AppText.t(this, "当前没有可以保存的文档。"));
         }
         if ("library".equals(current.source)) {
             Folder folder = getFolderLocked(current.folderId);
             if (folder == null || folder.uri == null) {
-                throw new IOException("文件夹已不在书架中，无法保存。");
+                throw new IOException(AppText.t(this, "文件夹已不在书架中，无法保存。"));
             }
             if (!folder.writable) {
-                throw new IOException("这个文件夹目前是只读的，请重新添加并允许写入，或另存为新文件。");
+                throw new IOException(AppText.t(this, "这个文件夹目前是只读的，请重新添加并允许写入，或另存为新文件。"));
             }
             String rel = current.relativePath;
             if (TextUtils.isEmpty(rel)) {
-                throw new IOException("找不到要保存的文件。");
+                throw new IOException(AppText.t(this, "找不到要保存的文件。"));
             }
             Uri uri = resolveDocUri(folder, rel);
-            writeUri(this.resolver, uri, markdown);
+            writeUri(uri, markdown);
             DocumentData updated = buildLibraryDocument(folder, rel, current.fragment == null ? "" : current.fragment);
             recordRecentLocked(updated);
             return updated;
@@ -1067,33 +1093,33 @@ final class AppStore {
         if ("file".equals(current.source)) {
             Uri uri = Uri.parse(orEmpty(current.uriString));
             if (!"file".equals(uri.getScheme()) && !hasWriteUri(uri)) {
-                throw new IOException("没有写入这个文件的权限，请另存为新文件。");
+                throw new IOException(AppText.t(this, "没有写入这个文件的权限，请另存为新文件。"));
             }
             if ("file".equals(uri.getScheme())) {
-                throw new IOException("为了安全，请另存为新文件。");
+                throw new IOException(AppText.t(this, "为了安全，请另存为新文件。"));
             }
-            writeUri(this.resolver, uri, markdown);
+            writeUri(uri, markdown);
             DocumentData updated = buildUriDocument(uri, true, true, current.fragment == null ? "" : current.fragment);
             if (updated.key != null) {
                 recordRecentLocked(updated);
             }
             return updated;
         }
-        throw new IOException("这篇文档来自分享或导入文本，请使用“另存为”。");
+        throw new IOException(AppText.t(this, "这篇文档来自分享或导入文本，请使用“另存为”。"));
     }
 
     synchronized DocumentData saveDocumentAs(Uri uri, String markdown, int grantedFlags) throws IOException {
         if (uri == null) {
-            throw new IOException("没有选择保存位置。");
+            throw new IOException(AppText.t(this, "没有选择保存位置。"));
         }
         int got = persistGrant(uri, grantedFlags);
         if ((got & 1) == 0) {
             // 极少数提供方只给一次性写权限：仍然尝试写，但标记为不可再次保存
-            writeUri(this.resolver, uri, markdown);
+            writeUri(uri, markdown);
             DocumentData d = buildUriDocument(uri, false, false, "");
             return d;
         }
-        writeUri(this.resolver, uri, markdown);
+        writeUri(uri, markdown);
         DocumentData d = buildUriDocument(uri, true, (got & 2) != 0, "");
         if (d.key != null) {
             recordRecentLocked(d);
@@ -1101,11 +1127,11 @@ final class AppStore {
         return d;
     }
 
-    private static String safeDocumentName(String raw) {
+    private String safeDocumentName(String raw) {
         String name = raw == null ? "" : raw.trim();
         name = name.replace('/', '-').replace('\\', '-').replace(':', '-');
         if (name.isEmpty()) {
-            name = "未命名";
+            name = AppText.t(this, "未命名");
         }
         if (!isMarkdownName(name)) {
             name = name + ".md";
@@ -1144,10 +1170,10 @@ final class AppStore {
     synchronized DocumentData createInFolder(String folderId, String name, String markdown) throws IOException {
         Folder folder = getFolderLocked(folderId);
         if (folder == null || folder.uri == null) {
-            throw new IOException("文件夹已不在书架中。");
+            throw new IOException(AppText.t(this, "文件夹已不在书架中。"));
         }
         if (!folder.writable) {
-            throw new IOException("这个文件夹目前是只读的，请重新添加并允许写入。");
+            throw new IOException(AppText.t(this, "这个文件夹目前是只读的，请重新添加并允许写入。"));
         }
         String base = safeDocumentName(name);
         String stem = stripExtension(base);
@@ -1165,15 +1191,15 @@ final class AppStore {
         try {
             created = DocumentsContract.createDocument(this.resolver, parentDoc, "text/markdown", candidate);
         } catch (SecurityException e) {
-            throw new IOException("没有在这个文件夹里新建文档的权限，请重新添加并允许写入。");
+            throw new IOException(AppText.t(this, "没有在这个文件夹里新建文档的权限，请重新添加并允许写入。"));
         } catch (Exception e) {
-            throw new IOException("无法在这个文件夹里新建文档。");
+            throw new IOException(AppText.t(this, "无法在这个文件夹里新建文档。"));
         }
         if (created == null) {
-            throw new IOException("无法在这个文件夹里新建文档。");
+            throw new IOException(AppText.t(this, "无法在这个文件夹里新建文档。"));
         }
         Uri docUri = DocumentsContract.buildDocumentUriUsingTree(folder.uri, DocumentsContract.getDocumentId(created));
-        writeUri(this.resolver, docUri, markdown);
+        writeUri(docUri, markdown);
         Meta meta = queryMeta(docUri);
         String actualName = TextUtils.isEmpty(meta.name) ? candidate : meta.name;
         DocumentData d = buildLibraryDocument(folder, actualName, "");
@@ -1280,7 +1306,7 @@ final class AppStore {
             }
         }
         if (target == null) {
-            throw new IOException("这条阅读记录已经不存在了。");
+            throw new IOException(AppText.t(this, "这条阅读记录已经不存在了。"));
         }
         if ("library".equals(target.optString("source"))) {
             return loadLibrary(target.optString("folderId"), target.optString("relativePath"), "");
@@ -1288,7 +1314,7 @@ final class AppStore {
         try {
             Uri uri = Uri.parse(target.optString("uriString"));
             if (!isReadableUri(uri)) {
-                throw new IOException("没有读取这个文件的权限，请重新打开文件。");
+                throw new IOException(AppText.t(this, "没有读取这个文件的权限，请重新打开文件。"));
             }
             DocumentData d = buildUriDocument(uri, true, hasWriteUri(uri), "");
             if (d.key != null) {
@@ -1298,7 +1324,7 @@ final class AppStore {
         } catch (IOException e) {
             throw e;
         } catch (Exception e) {
-            throw new IOException("这条阅读记录已经失效了。");
+            throw new IOException(AppText.t(this, "这条阅读记录已经失效了。"));
         }
     }
 

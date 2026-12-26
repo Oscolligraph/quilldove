@@ -99,7 +99,7 @@
             <span>检查更新</span>
             <span id="updateBadge" class="update-badge" role="status" aria-label="发现新版本" hidden></span>
           </button>
-<span class="side-version">v2.3.0</span>
+<span class="side-version">v2.3.1</span>
         </div>
       </div>
     </aside>
@@ -342,6 +342,18 @@
         </div>
 
         <div class="setting-group">
+          <div class="setting-label">界面语言</div>
+          <div id="languageSegmented" class="segmented" role="group" aria-label="界面语言">
+            <button class="seg-btn" type="button" data-action="set-language" data-language="zh-CN" aria-pressed="false">
+              <span>简体中文</span>
+            </button>
+            <button class="seg-btn" type="button" data-action="set-language" data-language="en" aria-pressed="false">
+              <span>English</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="setting-group">
           <div class="setting-label-row">
             <div class="setting-label">主题色</div>
             <div class="setting-hint">点选，或调配专属颜色</div>
@@ -544,11 +556,16 @@
   <div id="updaterRoot"></div>
   <div id="editorRoot"></div>
 
+  <script src="js/i18n.js"></script>
+  <script src="js/i18n-app.js"></script>
   <script src="js/vendor.js"></script>
   <script src="js/render-core.js"></script>
   <script src="js/export-ui.js"></script>
+  <script src="js/i18n-export-ui.js"></script>
   <script src="js/app.js"></script>
   <script src="js/editor.js"></script>
+  <script src="js/i18n-editor.js"></script>
   <script src="js/updater.js"></script>
+  <script src="js/i18n-updater.js"></script>
 </body>
 </html>

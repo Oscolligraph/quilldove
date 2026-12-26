@@ -11,6 +11,55 @@
   let engine = null;
   let mermaidQueue = Promise.resolve();
 
+  const I18N = window.QI18n || null;
+
+  function normalizeLanguage(value) {
+    if (I18N && typeof I18N.normalizeLanguage === 'function') return I18N.normalizeLanguage(value);
+    const rendererI18n = window.QI18nExportRender;
+    if (rendererI18n && typeof rendererI18n.normalizeLanguage === 'function') return rendererI18n.normalizeLanguage(value);
+    return 'zh-CN';
+  }
+
+  function queryLanguage() {
+    if (!I18N || typeof I18N.setLanguageFromQuery !== 'function') return null;
+    return I18N.setLanguageFromQuery();
+  }
+
+  function setWorkerLanguage(code) {
+    const language = normalizeLanguage(code || 'zh-CN');
+    if (I18N && typeof I18N.setLanguage === 'function') I18N.setLanguage(language);
+    return language;
+  }
+
+  function languageForPayload(payload) {
+    const raw = payload && typeof payload === 'object' && typeof payload.language === 'string' ? payload.language : '';
+    if (raw.trim()) return normalizeLanguage(raw);
+    return queryLanguage() || 'zh-CN';
+  }
+
+  function substituteText(text, vars) {
+    if (!vars) return String(text);
+    return String(text).replace(/\{([A-Za-z0-9_]+)\}/g, function (all, name) {
+      return Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : all;
+    });
+  }
+
+  function createRenderText(language) {
+    const code = normalizeLanguage(language);
+    const rendererI18n = window.QI18nExportRender;
+    if (rendererI18n && typeof rendererI18n.t === 'function') {
+      return function (source, vars) { return rendererI18n.t(code, source, vars); };
+    }
+    return function (source, vars) {
+      if (code === 'en' && I18N && typeof I18N.t === 'function' && typeof I18N.getLanguage === 'function' && I18N.getLanguage() === 'en') {
+        return I18N.t(source, vars);
+      }
+      return substituteText(source, vars);
+    };
+  }
+
+  setWorkerLanguage(queryLanguage() || 'zh-CN');
+
   function $(id) { return document.getElementById(id); }
 
   function fail(code, message) {
@@ -156,17 +205,17 @@
     return svg;
   }
 
-  function imagePlaceholder(inline, reason) {
+  function imagePlaceholder(inline, reason, t) {
     const holder = document.createElement(inline ? 'span' : 'div');
     holder.className = 'image-missing' + (inline ? ' inline' : '');
     if (inline) {
       const text = document.createElement('span');
-      text.textContent = '图片不可用';
+      text.textContent = t('图片不可用');
       holder.appendChild(text);
     } else {
       holder.appendChild(makeImageIcon());
       const strong = document.createElement('strong');
-      strong.textContent = '图片未能显示';
+      strong.textContent = t('图片未能显示');
       const detail = document.createElement('span');
       detail.textContent = reason;
       holder.appendChild(strong);
@@ -201,7 +250,7 @@
       (pre.children.length <= 1 && code && /(?:^|\s)language-mermaid(?:\s|$)/.test(code.className));
   }
 
-  function prepareDom(payload, title) {
+  function prepareDom(payload, title, t) {
     engine = engine || window.QuilldoveRenderCore.createMarkdownEngine();
     const text = engine.preprocessMarkdown(payload.markdown || '');
     let rendered, clean;
@@ -209,7 +258,7 @@
       rendered = engine.md.render(text);
       clean = engine.sanitizeMarkdownHtml(rendered);
     } catch (err) {
-      throw fail('render', '这篇文档无法完成 Markdown 渲染，请检查内容后重试。');
+      throw fail('render', t('这篇文档无法完成 Markdown 渲染，请检查内容后重试。'));
     }
     const template = document.createElement('template');
     template.innerHTML = clean;
@@ -272,23 +321,23 @@
       const originalSrc = rawSrc;
       const inline = !img.classList.contains('md-image-block');
       const finishMissing = function (reason) {
-        img.replaceWith(imagePlaceholder(inline, reason));
+        img.replaceWith(imagePlaceholder(inline, reason, t));
       };
       if (!rawSrc) {
-        finishMissing('图片地址为空');
+        finishMissing(t('图片地址为空'));
         return;
       }
       if (/^https?:/i.test(rawSrc) || rawSrc.startsWith('//')) {
-        finishMissing('在线图片不会加载（应用保持离线）');
+        finishMissing(t('在线图片不会加载（应用保持离线）'));
         return;
       }
       if (/^[a-z][a-z0-9+.-]*:/i.test(rawSrc) && !/^data:/i.test(rawSrc)) {
-        finishMissing('不支持直接读取此图片地址');
+        finishMissing(t('不支持直接读取此图片地址'));
         return;
       }
       if (/^data:/i.test(rawSrc)) {
         if (!/^data:image\/(png|jpe?g|gif|webp|bmp|avif);/i.test(rawSrc)) {
-          finishMissing('不支持这种内嵌图片格式');
+          finishMissing(t('不支持这种内嵌图片格式'));
           return;
         }
       }
@@ -302,7 +351,7 @@
     const holder = $('exportBody');
     holder.replaceChildren(fragment);
     if (!normalizedText(holder.textContent) && !holder.querySelector('img, .mermaid-block, .katex-display, table, hr, .image-missing')) {
-      throw fail('empty', '这篇文档没有可导出的正文内容。');
+      throw fail('empty', t('这篇文档没有可导出的正文内容。'));
     }
     return { imagesToLoad: imagesToLoad, mermaidBlocks: mermaidBlocks };
   }
@@ -328,7 +377,7 @@
     });
   }
 
-  async function resolveImages(records, payload) {
+  async function resolveImages(records, payload, t) {
     const folderId = payload.folderId || '';
     const relativePath = payload.relativePath || '';
     await Promise.all(records.map(async function (rec) {
@@ -339,7 +388,7 @@
         dataUrl = rec.rawSrc;
       } else {
         if (!folderId) {
-          reason = '从文件夹打开文档后才能显示本地图片';
+          reason = t('从文件夹打开文档后才能显示本地图片');
         } else {
           let cleanSrc = rec.rawSrc;
           const hashIdx = cleanSrc.indexOf('#');
@@ -349,7 +398,7 @@
           const decoded = safeDecode(cleanSrc).replace(/\\/g, '/');
           const rel = resolveRelativePath(dirnameOf(relativePath), decoded);
           if (!rel) {
-            reason = '图片路径超出了已打开的文件夹';
+            reason = t('图片路径超出了已打开的文件夹');
           } else {
             try {
               if (window.AndroidExport && typeof window.AndroidExport.loadImageData === 'function') {
@@ -359,13 +408,13 @@
               dataUrl = '';
             }
             if (!dataUrl || !/^data:image\//i.test(dataUrl)) {
-              reason = '未找到图片，或无法读取：' + rel;
+              reason = t('未找到图片，或无法读取：{path}', { path: rel });
             }
           }
         }
       }
       if (!dataUrl) {
-        img.replaceWith(imagePlaceholder(rec.inline, reason || '图片不可用'));
+        img.replaceWith(imagePlaceholder(rec.inline, reason || t('图片不可用'), t));
         return;
       }
       const okPromise = waitForImage(img);
@@ -377,7 +426,7 @@
         }
       }
       const ok = await okPromise;
-      if (!ok && img.isConnected) img.replaceWith(imagePlaceholder(rec.inline, '图片内容无法解码或已损坏'));
+      if (!ok && img.isConnected) img.replaceWith(imagePlaceholder(rec.inline, t('图片内容无法解码或已损坏'), t));
     }));
   }
 
@@ -501,12 +550,12 @@
     return { width: w > 0 ? w : 600, height: h > 0 ? h : 300 };
   }
 
-  function markMermaidFallback(block, source) {
+  function markMermaidFallback(block, source, t) {
     const wrap = document.createElement('div');
     wrap.className = 'mermaid-error';
     const note = document.createElement('div');
     note.className = 'mermaid-error-note';
-    note.textContent = '图表未能渲染，已显示原始代码。';
+    note.textContent = t('图表未能渲染，已显示原始代码。');
     wrap.appendChild(note);
     const pre = document.createElement('pre');
     pre.className = 'mermaid-source';
@@ -524,9 +573,9 @@
     return first.length > 32 ? first.slice(0, 32) + '…' : first;
   }
 
-  async function renderMermaids(blocks, allowFallback) {
+  async function renderMermaids(blocks, allowFallback, t) {
     if (!blocks.length) return;
-    if (!window.mermaid) throw fail('mermaid', '无法加载 Mermaid 渲染器，已停止导出。');
+    if (!window.mermaid) throw fail('mermaid', t('无法加载 Mermaid 渲染器，已停止导出。'));
     let index = 0;
     for (const item of blocks) {
       index += 1;
@@ -538,10 +587,10 @@
           result = await window.mermaid.render(renderId, item.source);
         } catch (err) {
           if (allowFallback) {
-            markMermaidFallback(item.block, item.source);
+            markMermaidFallback(item.block, item.source, t);
             return;
           }
-          throw fail('mermaid', '第 ' + index + ' 个 Mermaid 图表未能渲染，已停止导出。请先在阅读页确认它能正常显示。');
+          throw fail('mermaid', t('第 {index} 个 Mermaid 图表未能渲染，已停止导出。请先在阅读页确认它能正常显示。', { index: index }));
         } finally {
           ['d' + renderId, renderId].forEach((id) => {
             const temp = document.getElementById(id);
@@ -549,12 +598,16 @@
           });
         }
         const svg = sanitizeMermaidSvg(result && result.svg ? result.svg : '');
-        if (!svg) throw fail('mermaid', '第 ' + index + ' 个 Mermaid 图表未能生成可用的图形。');
+        if (!svg) throw fail('mermaid', t('第 {index} 个 Mermaid 图表未能生成可用的图形。', { index: index }));
         const size = svgNaturalSize(svg);
         const maxDiagramWidth = CONTENT_WIDTH - 48; // .mermaid-canvas horizontal padding
         if (size.width > maxDiagramWidth + 0.5) {
           const excerpt = mermaidExcerpt(item.source);
-          throw fail('diagram_wide', '第 ' + index + ' 个 Mermaid 图表' + (excerpt ? '（' + excerpt + '）' : '') + '约 ' + Math.ceil(size.width) + ' px 宽，超过可读版心 ' + maxDiagramWidth + ' px。为避免缩小文字或裁切图表，已停止导出；请简化图表后重试。');
+          const vars = { index: index, width: Math.ceil(size.width), limit: maxDiagramWidth, excerpt: excerpt };
+          const message = excerpt
+            ? t('第 {index} 个 Mermaid 图表（{excerpt}）约 {width} px 宽，超过可读版心 {limit} px。为避免缩小文字或裁切图表，已停止导出；请简化图表后重试。', vars)
+            : t('第 {index} 个 Mermaid 图表约 {width} px 宽，超过可读版心 {limit} px。为避免缩小文字或裁切图表，已停止导出；请简化图表后重试。', vars);
+          throw fail('diagram_wide', message);
         }
         svg.style.width = Math.ceil(size.width) + 'px';
         svg.style.maxWidth = 'none';
@@ -586,7 +639,7 @@
     await nextPaint();
   }
 
-  function blockLabel(node) {
+  function blockLabel(node, t) {
     const body = $('exportBody');
     const rules = [
       ['.katex-display', '公式'],
@@ -608,10 +661,10 @@
       if (hit && body.contains(hit)) {
         const list = Array.from(body.querySelectorAll(selector));
         const idx = list.indexOf(hit);
-        return pair[1] + '（第 ' + (idx >= 0 ? idx + 1 : 1) + ' 个）';
+        return t('{label}（第 {index} 个）', { label: t(pair[1]), index: idx >= 0 ? idx + 1 : 1 });
       }
     }
-    return '正文内容';
+    return t('正文内容');
   }
 
   function markLongInlineCode() {
@@ -752,21 +805,21 @@
     return pages;
   }
 
-  function planPages(height, blocked) {
+  function planPages(height, blocked, t) {
     const minimum = Math.max(1, Math.ceil(height / MAX_HEIGHT));
     if (minimum <= 1) return [{ start: 0, end: height, height: height }];
     if (minimum > MAX_PAGES) {
-      throw fail('too_many_pages', '这篇文档排成长图约 1080 × ' + height + ' px，至少需要 ' + minimum + ' 张图片，超过一次最多导出 ' + MAX_PAGES + ' 张的上限。请拆分为较短的文章后重试。');
+      throw fail('too_many_pages', t('这篇文档排成长图约 1080 × {height} px，至少需要 {minimum} 张图片，超过一次最多导出 {maxPages} 张的上限。请拆分为较短的文章后重试。', { height: height, minimum: minimum, maxPages: MAX_PAGES }));
     }
     const allowed = allowedCutRanges(blocked, height);
     for (let count = minimum; count <= MAX_PAGES; count += 1) {
       const pages = tryPlanPages(height, count, allowed);
       if (pages) return pages;
     }
-    throw fail('unsplittable', '这篇文档中有无法在安全位置断开的大块内容（单块超过单张 ' + MAX_HEIGHT + ' px 上限）。为避免把文字或图表拦腰切断，已停止导出；请拆短该段落或内容块后重试。');
+    throw fail('unsplittable', t('这篇文档中有无法在安全位置断开的大块内容（单块超过单张 {maxHeight} px 上限）。为避免把文字或图表拦腰切断，已停止导出；请拆短该段落或内容块后重试。', { maxHeight: MAX_HEIGHT }));
   }
 
-  function auditOverflow() {
+  function auditOverflow(t) {
     const page = $('exportPage').getBoundingClientRect();
     const left = page.left + 64 - 0.8;
     const right = page.right - 64 + 0.8;
@@ -804,39 +857,41 @@
     if (!bad.length) {
       const docWidth = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
       if (docWidth > WIDTH + 1) {
-        throw fail('overflow', '版面出现横向溢出（' + docWidth + ' px）。为避免裁切或缩小文字，已停止导出。');
+        throw fail('overflow', t('版面出现横向溢出（{width} px）。为避免裁切或缩小文字，已停止导出。', { width: docWidth }));
       }
       return;
     }
     const labels = [];
     bad.forEach((node) => {
-      const label = blockLabel(node);
+      const label = blockLabel(node, t);
       if (labels.indexOf(label) < 0) labels.push(label);
     });
-    throw fail('overflow', '有 ' + bad.length + ' 处内容超出可读版心：' + labels.slice(0, 3).join('、') + '。为避免裁切或把文字缩小，已停止导出。');
+    throw fail('overflow', t('有 {count} 处内容超出可读版心：{labels}。为避免裁切或把文字缩小，已停止导出。', { count: bad.length, labels: labels.slice(0, 3).join(t('、')) }));
   }
 
   async function renderDocument(payload) {
-    if (!payload || typeof payload !== 'object') throw fail('payload', '导出数据不完整，请重试。');
+    const language = setWorkerLanguage(languageForPayload(payload));
+    const t = createRenderText(language);
+    if (!payload || typeof payload !== 'object') throw fail('payload', t('导出数据不完整，请重试。'));
     applyTheme(payload);
     // Android WebView 的软件绘制以设备像素为单位输出。先把 1080 px 的版心
     // 按 devicePixelRatio 缩到视口内，再由软件绘制还原成 1080 张物理像素，
     // 这样既保持 38 px 正文字号，也不受屏幕物理宽度影响。
     document.documentElement.style.removeProperty('zoom');
-    const title = normalizedText(payload.title) || '未命名文档';
+    const title = normalizedText(payload.title) || t('未命名文档');
     $('exportTitle').textContent = title;
     $('exportBody').replaceChildren();
     document.documentElement.style.removeProperty('min-height');
     window.scrollTo(0, 0);
-    const prepared = prepareDom(payload, title);
+    const prepared = prepareDom(payload, title, t);
     await settleFontsAndImages();
     await Promise.all([
-      resolveImages(prepared.imagesToLoad, payload),
-      renderMermaids(prepared.mermaidBlocks, payload.allowMermaidFallback === true)
+      resolveImages(prepared.imagesToLoad, payload, t),
+      renderMermaids(prepared.mermaidBlocks, payload.allowMermaidFallback === true, t)
     ]);
     await settleFontsAndImages();
     const wrappedInlineCodeCount = markLongInlineCode();
-    auditOverflow();
+    auditOverflow(t);
     const dpr = window.devicePixelRatio || 1;
     // 在缩放前量版心高度：此时 1 CSS px 就是最终的 1 个设计像素。Android
     // WebView 与桌面 Chromium 对 CSS zoom 后的矩形高度口径不同，缩放后
@@ -846,14 +901,14 @@
     const height = Math.max(1, Math.ceil(designHeight - 0.001));
     // Split before applying CSS zoom: rect coordinates are then in the same
     // 1080 px design space the native rasterizer captures.
-    const pages = planPages(height, collectForbiddenCuts(designRect.top, height));
+    const pages = planPages(height, collectForbiddenCuts(designRect.top, height), t);
     document.documentElement.style.zoom = String(1 / dpr);
     await nextPaint();
     // documentElement 的滚动宽度会随 CSS zoom 缩放；body.scrollWidth 在部分
     // Chromium 版本里仍报告未缩放的布局宽度，不能拿来做溢出判据。
     const width = document.documentElement.scrollWidth * dpr;
     if (width > WIDTH + 1.5) {
-      throw fail('overflow', '版面出现横向溢出（' + Math.ceil(width) + ' px）。为避免裁切或缩小文字，已停止导出。');
+      throw fail('overflow', t('版面出现横向溢出（{width} px）。为避免裁切或缩小文字，已停止导出。', { width: Math.ceil(width) }));
     }
     const report = {
       width: WIDTH,
@@ -885,14 +940,16 @@
 
   async function bootNative() {
     if (!window.AndroidExport || typeof window.AndroidExport.getPayload !== 'function') return;
+    let t = createRenderText(languageForPayload(null));
     try {
       const raw = window.AndroidExport.getPayload();
       const payload = JSON.parse(String(raw || '{}'));
+      t = createRenderText(languageForPayload(payload));
       const report = await renderDocument(payload);
       window.AndroidExport.ready(report.width, report.height, JSON.stringify(report.pages));
     } catch (err) {
       try {
-        window.AndroidExport.fail(err.exportCode || 'render', err.userMessage || '长图排版失败，请重试。');
+        window.AndroidExport.fail(err.exportCode || 'render', err.userMessage || t('长图排版失败，请重试。'));
       } catch (ignored) { /* bridge unavailable */ }
     }
   }

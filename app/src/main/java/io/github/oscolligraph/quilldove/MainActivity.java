@@ -303,7 +303,9 @@ public final class MainActivity extends Activity {
         try {
             JSONObject o = new JSONObject();
             o.put("type", "error");
-            o.put("message", TextUtils.isEmpty(message) ? "操作没有完成，请重试。" : message);
+            String fallback = AppText.t(this.store, "操作没有完成，请重试。");
+            String display = TextUtils.isEmpty(message) ? fallback : message;
+            o.put("message", AppText.t(this.store, display));
             dispatch(o);
         } catch (Exception ignored) {
         }
@@ -314,7 +316,9 @@ public final class MainActivity extends Activity {
             JSONObject o = new JSONObject();
             o.put("type", "saveResult");
             o.put("ok", false);
-            o.put("message", TextUtils.isEmpty(message) ? "保存失败，请重试。" : message);
+            String fallback = AppText.t(this.store, "保存失败，请重试。");
+            String display = TextUtils.isEmpty(message) ? fallback : message;
+            o.put("message", AppText.t(this.store, display));
             dispatch(o);
         } catch (Exception ignored) {
         }
@@ -341,24 +345,26 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private static String userMessage(Throwable error) {
+    private String userMessage(Throwable error) {
         if (error == null) {
-            return "操作没有完成，请重试。";
+            return AppText.t(this.store, "操作没有完成，请重试。");
         }
         if ((error instanceof IOException || error instanceof SecurityException || error instanceof IllegalArgumentException)
                 && !TextUtils.isEmpty(error.getMessage())) {
             return error.getMessage();
         }
-        return "操作没有完成，请重试。";
+        return AppText.t(this.store, "操作没有完成，请重试。");
     }
 
-    private static String errorJson(String message) {
+    private String errorJson(String message) {
+        String fallback = AppText.t(this.store, "操作没有完成，请重试。");
+        String safe = TextUtils.isEmpty(message) ? fallback : AppText.t(this.store, message);
         try {
             JSONObject o = new JSONObject();
-            o.put("error", message);
+            o.put("error", safe);
             return o.toString();
         } catch (Exception ignored) {
-            return "{\"error\":\"操作没有完成，请重试。\"}";
+            return "{\"error\":" + JSONObject.quote(safe) + "}";
         }
     }
 
@@ -438,6 +444,11 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getLanguage() {
+            return MainActivity.this.store.getLanguage();
+        }
+
+        @JavascriptInterface
         public void pickFile() {
             MainActivity.this.launchFilePicker();
         }
@@ -473,7 +484,7 @@ public final class MainActivity extends Activity {
                         o.put("doc", updated.toJson());
                         MainActivity.this.dispatch(o);
                     } catch (Exception e) {
-                        MainActivity.this.dispatchSaveFailure(MainActivity.userMessage(e));
+                        MainActivity.this.dispatchSaveFailure(MainActivity.this.userMessage(e));
                     }
                 }
             });
@@ -493,7 +504,7 @@ public final class MainActivity extends Activity {
                         AppStore.DocumentData created = MainActivity.this.store.createInFolder(folderId, name, markdown == null ? "" : markdown);
                         MainActivity.this.dispatchEditDocument(created, true);
                     } catch (Exception e) {
-                        MainActivity.this.dispatchSaveFailure(MainActivity.userMessage(e));
+                        MainActivity.this.dispatchSaveFailure(MainActivity.this.userMessage(e));
                     }
                 }
             });
@@ -513,7 +524,7 @@ public final class MainActivity extends Activity {
                         o.put("bootstrap", MainActivity.this.store.bootstrap());
                         MainActivity.this.dispatch(o);
                     } catch (Exception e) {
-                        MainActivity.this.dispatchError(MainActivity.userMessage(e));
+                        MainActivity.this.dispatchError(MainActivity.this.userMessage(e));
                     }
                 }
             });
@@ -527,7 +538,7 @@ public final class MainActivity extends Activity {
                     try {
                         MainActivity.this.dispatchDocument(MainActivity.this.store.openRecent(key));
                     } catch (Exception e) {
-                        MainActivity.this.dispatchError(MainActivity.userMessage(e));
+                        MainActivity.this.dispatchError(MainActivity.this.userMessage(e));
                     }
                 }
             });
@@ -541,7 +552,7 @@ public final class MainActivity extends Activity {
                     try {
                         MainActivity.this.dispatchDocument(MainActivity.this.store.loadLibrary(folderId, relativePath, ""));
                     } catch (Exception e) {
-                        MainActivity.this.dispatchError(MainActivity.userMessage(e));
+                        MainActivity.this.dispatchError(MainActivity.this.userMessage(e));
                     }
                 }
             });
@@ -556,9 +567,9 @@ public final class MainActivity extends Activity {
                     MainActivity.this.currentDoc = loaded;
                     return loaded.toJson().toString();
                 }
-                return MainActivity.errorJson("这个链接指向同文件夹中的另一篇文档，请先打开这篇文档所在的文件夹。");
+                return MainActivity.this.errorJson("这个链接指向同文件夹中的另一篇文档，请先打开这篇文档所在的文件夹。");
             } catch (Exception e) {
-                return MainActivity.errorJson(MainActivity.userMessage(e));
+                return MainActivity.this.errorJson(MainActivity.this.userMessage(e));
             }
         }
 
@@ -587,7 +598,7 @@ public final class MainActivity extends Activity {
                     } catch (ActivityNotFoundException e) {
                         MainActivity.this.dispatchError("没有找到可以查看这张图片的应用。");
                     } catch (Exception e) {
-                        MainActivity.this.dispatchError(MainActivity.userMessage(e));
+                        MainActivity.this.dispatchError(MainActivity.this.userMessage(e));
                     }
                 }
             });
@@ -624,7 +635,7 @@ public final class MainActivity extends Activity {
                     try {
                         MainActivity.this.dispatch(MainActivity.this.store.removeFolder(folderId));
                     } catch (Exception e) {
-                        MainActivity.this.dispatchError(MainActivity.userMessage(e));
+                        MainActivity.this.dispatchError(MainActivity.this.userMessage(e));
                     }
                 }
             });
@@ -638,7 +649,7 @@ public final class MainActivity extends Activity {
                     try {
                         MainActivity.this.dispatch(MainActivity.this.store.clearRecents());
                     } catch (Exception e) {
-                        MainActivity.this.dispatchError(MainActivity.userMessage(e));
+                        MainActivity.this.dispatchError(MainActivity.this.userMessage(e));
                     }
                 }
             });
@@ -735,7 +746,7 @@ public final class MainActivity extends Activity {
                     }
                     return;
                 }
-                String suggested = "未命名.md";
+                String suggested = AppText.t(MainActivity.this.store, "未命名.md");
                 if (!forNew && currentDoc != null && !TextUtils.isEmpty(currentDoc.name)) {
                     suggested = currentDoc.name;
                 }
@@ -947,10 +958,10 @@ public final class MainActivity extends Activity {
                 return;
             }
             AppStore.DocumentData doc = new AppStore.DocumentData();
-            doc.title = "分享的文本";
-            doc.name = "分享文本.md";
+            doc.title = AppText.t(this.store, "分享的文本");
+            doc.name = AppText.t(this.store, "分享文本.md");
             doc.markdown = text;
-            doc.pathLabel = "来自其他应用";
+            doc.pathLabel = AppText.t(this.store, "来自其他应用");
             doc.source = "share";
             doc.key = null;
             doc.writable = false;

@@ -14,6 +14,37 @@
 (function () {
   'use strict';
 
+  // The hidden page may be opened with ?lang=xx; the export payload snapshot
+  // is applied again as soon as it arrives. Never translate at module load.
+  if (window.QI18n && typeof window.QI18n.setLanguageFromQuery === 'function' && typeof window.QI18n.setLanguage === 'function') {
+    window.QI18n.setLanguage(window.QI18n.setLanguageFromQuery() || 'zh-CN');
+  }
+
+  /* Application-generated copy only (placeholders, errors, warnings, labels).
+   * User content never passes through here. The shared dictionary is read at
+   * call time so the current export language applies to every generated text. */
+  function i18nText(source, vars) {
+    const i18n = window.QI18n;
+    if (i18n && typeof i18n.t === 'function') return i18n.t(source, vars);
+    if (!vars) return source;
+    return String(source).replace(/\{([A-Za-z0-9_]+)\}/g, function (all, name) {
+      return Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : all;
+    });
+  }
+
+  // payload.language is the export-start snapshot from the UI. A language on
+  // payload.settings is accepted as a compatibility fallback. Without either,
+  // keep the language chosen when the page loaded.
+  function applyPayloadLanguage(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    const i18n = window.QI18n;
+    if (!i18n || typeof i18n.setLanguage !== 'function') return;
+    let language = '';
+    if (typeof payload.language === 'string') language = payload.language;
+    else if (payload.settings && typeof payload.settings.language === 'string') language = payload.settings.language;
+    if (language) i18n.setLanguage(language);
+  }
+
   const MAX_PAGES = 300;
   const MAX_WORD_BYTES = 80 * 1024 * 1024;
   const WORD_CHUNK_BYTES = 48 * 1024;
@@ -21,8 +52,6 @@
   const FALLBACK_CONTENT_WIDTH = 553.3;
   // 297mm − 2 × 25.4mm = 246.2mm ≈ 930.5 CSS px.
   const CONTENT_HEIGHT_PX = 930.5;
-  const FALLBACK_TITLE = '未命名文档';
-
   let engine = null;
   let mermaidQueue = Promise.resolve();
   let lastReport = null;
@@ -103,12 +132,12 @@
     holder.className = 'image-missing' + (inline ? ' inline' : '');
     if (inline) {
       const text = document.createElement('span');
-      text.textContent = '图片不可用';
+      text.textContent = i18nText('图片不可用');
       holder.appendChild(text);
     } else {
       holder.appendChild(makeImageIcon());
       const strong = document.createElement('strong');
-      strong.textContent = '图片未能显示';
+      strong.textContent = i18nText('图片未能显示');
       const detail = document.createElement('span');
       detail.textContent = reason;
       holder.appendChild(strong);
@@ -155,7 +184,7 @@
       rendered = engine.md.render(text);
       clean = engine.sanitizeMarkdownHtml(rendered);
     } catch (err) {
-      throw fail('render', '这篇文档无法完成 Markdown 渲染，请检查内容后重试。');
+      throw fail('render', i18nText('这篇文档无法完成 Markdown 渲染，请检查内容后重试。'));
     }
     const template = document.createElement('template');
     template.innerHTML = clean;
@@ -199,20 +228,20 @@
         img.replaceWith(imagePlaceholder(inline, reason));
       };
       if (!rawSrc) {
-        finishMissing('图片地址为空');
+        finishMissing(i18nText('图片地址为空'));
         return;
       }
       if (/^https?:/i.test(rawSrc) || rawSrc.startsWith('//')) {
-        finishMissing('在线图片不会加载（应用保持离线）');
+        finishMissing(i18nText('在线图片不会加载（应用保持离线）'));
         return;
       }
       if (/^[a-z][a-z0-9+.-]*:/i.test(rawSrc) && !/^data:/i.test(rawSrc)) {
-        finishMissing('不支持直接读取此图片地址');
+        finishMissing(i18nText('不支持直接读取此图片地址'));
         return;
       }
       if (/^data:/i.test(rawSrc)) {
         if (!/^data:image\/(png|jpe?g|gif|webp|bmp|avif);/i.test(rawSrc)) {
-          finishMissing('不支持这种内嵌图片格式');
+          finishMissing(i18nText('不支持这种内嵌图片格式'));
           return;
         }
       }
@@ -225,7 +254,7 @@
     const holder = $('docBody');
     holder.replaceChildren(fragment);
     if (!normalizedText(holder.textContent) && !holder.querySelector('img, .mermaid-block, .katex-display, table, hr, .image-missing')) {
-      throw fail('empty', '这篇文档没有可导出的正文内容。');
+      throw fail('empty', i18nText('这篇文档没有可导出的正文内容。'));
     }
     return { imagesToLoad: imagesToLoad, mermaidBlocks: mermaidBlocks };
   }
@@ -262,7 +291,7 @@
         dataUrl = rec.rawSrc;
       } else {
         if (!folderId) {
-          reason = '从文件夹打开文档后才能显示本地图片';
+          reason = i18nText('从文件夹打开文档后才能显示本地图片');
         } else {
           let cleanSrc = rec.rawSrc;
           const hashIdx = cleanSrc.indexOf('#');
@@ -272,7 +301,7 @@
           const decoded = safeDecode(cleanSrc).replace(/\\/g, '/');
           const rel = resolveRelativePath(dirnameOf(relativePath), decoded);
           if (!rel) {
-            reason = '图片路径超出了已打开的文件夹';
+            reason = i18nText('图片路径超出了已打开的文件夹');
           } else {
             try {
               if (window.AndroidDocExport && typeof window.AndroidDocExport.loadImageData === 'function') {
@@ -282,13 +311,13 @@
               dataUrl = '';
             }
             if (!dataUrl || !/^data:image\//i.test(dataUrl)) {
-              reason = '未找到图片，或无法读取：' + rel;
+              reason = i18nText('未找到图片，或无法读取：{path}', { path: rel });
             }
           }
         }
       }
       if (!dataUrl) {
-        img.replaceWith(imagePlaceholder(rec.inline, reason || '图片不可用'));
+        img.replaceWith(imagePlaceholder(rec.inline, reason || i18nText('图片不可用')));
         return;
       }
       const okPromise = waitForImage(img);
@@ -297,7 +326,7 @@
         if (img.naturalWidth > 0) img.dispatchEvent(new Event('load'));
       }
       const ok = await okPromise;
-      if (!ok && img.isConnected) img.replaceWith(imagePlaceholder(rec.inline, '图片内容无法解码或已损坏'));
+      if (!ok && img.isConnected) img.replaceWith(imagePlaceholder(rec.inline, i18nText('图片内容无法解码或已损坏')));
     }));
   }
 
@@ -420,7 +449,7 @@
     wrap.className = 'mermaid-error';
     const note = document.createElement('div');
     note.className = 'mermaid-error-note';
-    note.textContent = '图表未能渲染，已显示原始代码。';
+    note.textContent = i18nText('图表未能渲染，已显示原始代码。');
     wrap.appendChild(note);
     const pre = document.createElement('pre');
     pre.className = 'mermaid-source';
@@ -484,7 +513,7 @@
 
   async function renderMermaids(blocks, allowFallback, format) {
     if (!blocks.length) return;
-    if (!window.mermaid) throw fail('mermaid', '无法加载 Mermaid 渲染器，已停止导出。');
+    if (!window.mermaid) throw fail('mermaid', i18nText('无法加载 Mermaid 渲染器，已停止导出。'));
     let index = 0;
     for (const item of blocks) {
       index += 1;
@@ -499,7 +528,7 @@
             markMermaidFallback(item.block, item.source);
             return;
           }
-          throw fail('mermaid', '第 ' + index + ' 个 Mermaid 图表未能渲染，已停止导出。请先在阅读页确认它能正常显示。');
+          throw fail('mermaid', i18nText('第 {index} 个 Mermaid 图表未能渲染，已停止导出。请先在阅读页确认它能正常显示。', { index: index }));
         } finally {
           ['d' + renderId, renderId].forEach((id) => {
             const temp = document.getElementById(id);
@@ -507,7 +536,7 @@
           });
         }
         const svg = sanitizeMermaidSvg(result && result.svg ? result.svg : '');
-        if (!svg) throw fail('mermaid', '第 ' + index + ' 个 Mermaid 图表未能生成可用的图形。');
+        if (!svg) throw fail('mermaid', i18nText('第 {index} 个 Mermaid 图表未能生成可用的图形。', { index: index }));
         const size = svgNaturalSize(svg);
         const maxWidth = Math.max(200, contentWidthPx());
         const displayWidth = Math.min(size.width, maxWidth);
@@ -519,11 +548,11 @@
           try {
             png = await svgToPngDataUrl(svg, size, displayedMermaidWidth(displayWidth));
           } catch (err) {
-            throw fail('mermaid', '第 ' + index + ' 个 Mermaid 图表无法转换为 Word 图片，请简化图表后重试。');
+            throw fail('mermaid', i18nText('第 {index} 个 Mermaid 图表无法转换为 Word 图片，请简化图表后重试。', { index: index }));
           }
           const img = document.createElement('img');
           img.className = 'md-image-block doc-mermaid-img';
-          img.alt = 'Mermaid 图表 ' + index;
+          img.alt = i18nText('Mermaid 图表 {index}', { index: index });
           img.width = png.width;
           img.height = png.height;
           img.setAttribute('src', png.dataUrl);
@@ -597,7 +626,7 @@
 
   function guardLength(pages) {
     if (pages > MAX_PAGES) {
-      throw fail('too_long', '文档过长（约 ' + pages + ' 页，超过 ' + MAX_PAGES + ' 页的上限）。为避免生成失败或内容被截断，已停止导出；请拆分文档后重试。');
+      throw fail('too_long', i18nText('文档过长（约 {pages} 页，超过 {max} 页的上限）。为避免生成失败或内容被截断，已停止导出；请拆分文档后重试。', { pages: pages, max: MAX_PAGES }));
     }
   }
 
@@ -631,7 +660,7 @@
 
   async function buildWordBytes(info) {
     if (!window.QuilldoveDocx || typeof window.QuilldoveDocx.build !== 'function') {
-      throw fail('word_engine', 'Word 文档生成器未能加载，请重试或改用 PDF。');
+      throw fail('word_engine', i18nText('Word 文档生成器未能加载，请重试或改用 PDF。'));
     }
     normalizeTaskBoxesForWord();
     let result;
@@ -640,16 +669,16 @@
     } catch (err) {
       const code = err && (err.code || err.exportCode);
       if (code === 'too_long' || code === 'too_large') {
-        throw fail(code, (err && (err.userMessage || err.message)) || '文档过大，无法生成 Word 文档。');
+        throw fail(code, (err && (err.userMessage || err.message)) || i18nText('文档过大，无法生成 Word 文档。'));
       }
-      throw fail('word_build', '生成 Word 文档时出错：' + ((err && (err.message || String(err))) || '未知错误'));
+      throw fail('word_build', i18nText('生成 Word 文档时出错：{detail}', { detail: ((err && (err.message || String(err))) || i18nText('未知错误')) }));
     }
     const bytes = result && result.bytes;
     if (!(bytes instanceof Uint8Array) || bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4B) {
-      throw fail('word_build', '生成的 Word 文档数据无效，请重试。');
+      throw fail('word_build', i18nText('生成的 Word 文档数据无效，请重试。'));
     }
     if (bytes.length > MAX_WORD_BYTES) {
-      throw fail('too_large', '生成的 Word 文档超过大小上限，请拆分文档或减少图片后重试。');
+      throw fail('too_large', i18nText('生成的 Word 文档超过大小上限，请拆分文档或减少图片后重试。'));
     }
     return { bytes: bytes, blocks: (result && result.blocks) || 0, warnings: (result && result.warnings) || [] };
   }
@@ -657,7 +686,7 @@
   async function streamWordBytes(bytes) {
     const bridge = window.AndroidDocExport;
     if (!bridge || typeof bridge.writeChunk !== 'function' || typeof bridge.ready !== 'function') {
-      throw fail('bridge', '无法连接保存服务，请重试。');
+      throw fail('bridge', i18nText('无法连接保存服务，请重试。'));
     }
     for (let offset = 0; offset < bytes.length; offset += WORD_CHUNK_BYTES) {
       const end = Math.min(bytes.length, offset + WORD_CHUNK_BYTES);
@@ -668,7 +697,7 @@
         accepted = false;
       }
       if (accepted === false || accepted === 'false') {
-        throw fail('io', '写入临时文件失败（存储空间不足或导出已取消）。');
+        throw fail('io', i18nText('写入临时文件失败（存储空间不足或导出已取消）。'));
       }
       // Let native process its messages / the UI breathe between chunks.
       if (offset + WORD_CHUNK_BYTES < bytes.length) await new Promise((resolve) => setTimeout(resolve, 0));
@@ -680,14 +709,15 @@
    * ------------------------------------------------------------------ */
 
   async function renderDocument(payload) {
-    if (!payload || typeof payload !== 'object') throw fail('payload', '导出数据不完整，请重试。');
+    applyPayloadLanguage(payload);
+    if (!payload || typeof payload !== 'object') throw fail('payload', i18nText('导出数据不完整，请重试。'));
     const format = payload.format === 'word' ? 'word' : payload.format === 'pdf' ? 'pdf' : null;
-    if (!format) throw fail('payload', '不支持的导出格式，请重新选择。');
+    if (!format) throw fail('payload', i18nText('不支持的导出格式，请重新选择。'));
 
     document.documentElement.dataset.docFormat = format;
     document.body.dataset.docFormat = format;
 
-    const title = normalizedText(payload.title) || FALLBACK_TITLE;
+    const title = normalizedText(payload.title) || i18nText('未命名文档');
     document.title = title;
     $('docTitle').textContent = title;
     $('docBody').replaceChildren();
@@ -736,13 +766,13 @@
       };
       let ok = false;
       try { ok = bridge.ready(JSON.stringify(meta)); } catch (err) { ok = false; }
-      if (ok === false || ok === 'false') throw fail('save', '保存 Word 文档失败，请重试。');
+      if (ok === false || ok === 'false') throw fail('save', i18nText('保存 Word 文档失败，请重试。'));
     } else {
       let ok = false;
       try {
         ok = bridge.ready(JSON.stringify({ format: 'pdf', title: info.title, estimatedPages: info.estimatedPages }));
       } catch (err) { ok = false; }
-      if (ok === false || ok === 'false') throw fail('print', '启动 PDF 生成失败，请重试。');
+      if (ok === false || ok === 'false') throw fail('print', i18nText('启动 PDF 生成失败，请重试。'));
     }
     return info;
   }
@@ -752,10 +782,11 @@
     try {
       const raw = window.AndroidDocExport.getPayload();
       const payload = JSON.parse(String(raw || '{}'));
+      applyPayloadLanguage(payload);
       await exportNative(payload);
     } catch (err) {
       const code = (err && (err.exportCode || err.code)) || 'render';
-      const message = (err && (err.userMessage || err.message)) || '文档生成失败，请重试。';
+      const message = (err && (err.userMessage || err.message)) || i18nText('文档生成失败，请重试。');
       window.__docExportError = { code: code, message: message };
       try {
         if (window.AndroidDocExport && typeof window.AndroidDocExport.fail === 'function') {

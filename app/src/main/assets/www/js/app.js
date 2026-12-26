@@ -8,7 +8,7 @@
 
   const NATIVE = !!(window.Android && typeof window.Android.getBootstrap === 'function');
   const APP_TITLE = 'Quilldove';
-const APP_VERSION = '2.3.0';
+  const APP_VERSION = '2.3.1';
   const THEME_STORAGE = 'quilldove_settings';
   const WELCOME_STORAGE = 'quilldove_welcomed';
 
@@ -16,7 +16,8 @@ const APP_VERSION = '2.3.0';
     theme: 'system',
     accent: '#B44B36',
     fontSize: 17,
-    fontFamily: 'serif'
+    fontFamily: 'serif',
+    language: 'zh-CN'
   });
 
   const ACCENT_PRESETS = [
@@ -27,6 +28,16 @@ const APP_VERSION = '2.3.0';
     { name: '群青', value: '#435F9E' },
     { name: '绛紫', value: '#805C97' }
   ];
+
+  const I18N = window.QI18n || null;
+
+  function T(source, vars) {
+    return I18N ? I18N.t(source, vars) : source;
+  }
+
+  function normalizedLanguage(value) {
+    return I18N ? I18N.normalizeLanguage(value) : (value === 'en' ? 'en' : 'zh-CN');
+  }
 
   const LIGHT_TOKENS = Object.freeze({
     '--bg': '#F4F0E7',
@@ -166,7 +177,11 @@ const APP_VERSION = '2.3.0';
   }
 
   function formatNumber(n) {
-    return String(Math.max(0, Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const value = Math.max(0, Math.round(n));
+    if (I18N && I18N.getLanguage() === 'en' && typeof Intl !== 'undefined' && Intl.NumberFormat) {
+      try { return new Intl.NumberFormat(I18N.locale()).format(value); } catch (err) { /* fall through */ }
+    }
+    return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
   function formatBytes(bytes) {
@@ -187,6 +202,13 @@ const APP_VERSION = '2.3.0';
     if (!ms) return '';
     const d = new Date(ms);
     if (isNaN(d.getTime())) return '';
+    if (I18N && I18N.getLanguage() === 'en') {
+      try {
+        return new Intl.DateTimeFormat(I18N.locale(), { year: 'numeric', month: 'short', day: 'numeric' }).format(d);
+      } catch (err) {
+        return (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear();
+      }
+    }
     return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
   }
 
@@ -199,16 +221,23 @@ const APP_VERSION = '2.3.0';
   }
 
   function sourceLabel(source) {
-    if (source === 'library') return '文件夹';
-    if (source === 'file') return '本地文件';
-    if (source === 'share') return '分享文本';
-    return '本地文档';
+    if (source === 'library') return T('文件夹');
+    if (source === 'file') return T('本地文件');
+    if (source === 'share') return T('分享文本');
+    return T('本地文档');
+  }
+
+  function localizeStoredLabel(value) {
+    // AppStore stores these two native-generated recents labels verbatim. Translate only the
+    // exact sentinel values at display time, so a language switch also refreshes old history rows.
+    if (value === '单文件' || value === '分享导入') return T(value);
+    return value;
   }
 
   function displayTitle(doc) {
-    if (!doc) return '未命名文档';
+    if (!doc) return T('未命名文档');
     const title = (doc.title || stripExt(doc.name) || '').trim();
-    return title || '未命名文档';
+    return title || T('未命名文档');
   }
 
   function dirnameOf(relPath) {
@@ -363,7 +392,8 @@ const APP_VERSION = '2.3.0';
     if (!isFinite(fontSize)) fontSize = DEFAULT_SETTINGS.fontSize;
     fontSize = clamp(Math.round(fontSize), 14, 24);
     const fontFamily = src.fontFamily === 'sans' ? 'sans' : 'serif';
-    return { theme: theme, accent: accent, fontSize: fontSize, fontFamily: fontFamily };
+    const language = normalizedLanguage(src.language);
+    return { theme: theme, accent: accent, fontSize: fontSize, fontFamily: fontFamily, language: language };
   }
 
   // ---------------------------------------------------------------------------
@@ -444,7 +474,7 @@ const APP_VERSION = '2.3.0';
     const actual = effectiveTheme();
     const use = $('themeIconUse');
     if (use) use.setAttribute('href', actual === 'dark' ? '#i-sun' : '#i-moon');
-    const label = actual === 'dark' ? '切换到浅色模式' : '切换到深色模式';
+    const label = actual === 'dark' ? T('切换到浅色模式') : T('切换到深色模式');
     els.themeBtn.setAttribute('aria-label', label);
     els.themeBtn.setAttribute('title', label);
   }
@@ -473,12 +503,56 @@ const APP_VERSION = '2.3.0';
     if (themeKey() !== oldKey) scheduleMermaidThemeRefresh();
   }
 
+  function refreshLanguageUI() {
+    if (I18N) I18N.setLanguage(settings.language);
+    buildSwatches();
+    updateThemeButton();
+    renderSidebar();
+    renderHome();
+    if (state.view === 'folder') {
+      renderFolder();
+    } else if (state.view === 'reader' && state.currentDoc) {
+      const top = els.readerView ? els.readerView.scrollTop : 0;
+      const activeHeading = state.headingsActive;
+      const searchOpen = state.search.open;
+      const searchQuery = searchOpen && els.searchInput ? els.searchInput.value : '';
+      const searchCurrent = state.search.current;
+      renderReader(state.currentDoc);
+      if (activeHeading && state.outline.some(function (entry) { return entry.id === activeHeading; })) {
+        state.headingsActive = activeHeading;
+        updateOutlineActive();
+      }
+      if (searchOpen) {
+        if (els.searchBar) els.searchBar.hidden = false;
+        state.search.open = true;
+        document.body.classList.add('search-open');
+        if (els.searchInput) els.searchInput.value = searchQuery;
+        runSearch(searchQuery);
+        if (state.search.matches.length && searchCurrent >= 0) {
+          setCurrentSearchMatch(Math.min(searchCurrent, state.search.matches.length - 1), false);
+        }
+      }
+      if (els.readerView) els.readerView.scrollTop = top;
+      updateReaderScrollUI();
+    }
+    updateTopbar();
+    syncAppearanceUI();
+    ['QuilldoveEditor', 'QuilldoveUpdater', 'QuilldoveExportUI'].forEach(function (name) {
+      const mod = window[name];
+      if (mod && typeof mod.onLanguageChange === 'function') {
+        try { mod.onLanguageChange(settings.language); } catch (err) { console.error(name + ' language refresh failed', err); }
+      }
+    });
+  }
+
   function applySettingsPatch(patch, opts) {
     opts = opts || {};
     const oldKey = themeKey();
+    const oldLanguage = settings.language;
     settings = normalizeSettings(Object.assign({}, settings, patch));
     applyVisualSettings();
-    syncAppearanceUI(opts.syncOptions || undefined);
+    if (oldLanguage !== settings.language) refreshLanguageUI();
+    else syncAppearanceUI(opts.syncOptions || undefined);
     afterThemeChange(oldKey);
     if (opts.persist === 'now') persistSettingsNow();
     else if (opts.persist === 'debounce') schedulePersistSettings();
@@ -486,9 +560,11 @@ const APP_VERSION = '2.3.0';
 
   function applyServerSettings(raw) {
     const oldKey = themeKey();
+    const oldLanguage = settings.language;
     settings = normalizeSettings(raw);
     applyVisualSettings();
-    syncAppearanceUI();
+    if (oldLanguage !== settings.language) refreshLanguageUI();
+    else syncAppearanceUI();
     afterThemeChange(oldKey);
   }
 
@@ -505,14 +581,15 @@ const APP_VERSION = '2.3.0';
       btn.type = 'button';
       btn.dataset.action = 'select-accent';
       btn.dataset.accent = preset.value;
-      btn.setAttribute('aria-label', preset.name + ' ' + preset.value);
-      btn.title = preset.name;
+      const presetName = T(preset.name);
+      btn.setAttribute('aria-label', presetName + ' ' + preset.value);
+      btn.title = presetName;
       const dot = el('span', 'swatch-dot');
       dot.style.setProperty('--sw', preset.value);
       dot.style.setProperty('--sw-fg', contrastText(preset.value));
       dot.appendChild(iconSvg('i-check'));
       btn.appendChild(dot);
-      btn.appendChild(el('span', 'swatch-name', preset.name));
+      btn.appendChild(el('span', 'swatch-name', presetName));
       wrap.appendChild(btn);
     });
   }
@@ -577,6 +654,12 @@ const APP_VERSION = '2.3.0';
       btn.classList.toggle('selected', selected);
       btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
     });
+    const languageBtns = document.querySelectorAll('#languageSegmented [data-language]');
+    languageBtns.forEach((btn) => {
+      const selected = btn.dataset.language === settings.language;
+      btn.classList.toggle('selected', selected);
+      btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
   }
 
   function onColorSliderInput() {
@@ -599,7 +682,7 @@ const APP_VERSION = '2.3.0';
       if (commit) {
         els.hexInput.classList.remove('invalid');
         syncAppearanceUI();
-        toast('请输入 3 位或 6 位十六进制色值，例如 #B44B36。');
+        toast(T('请输入 3 位或 6 位十六进制色值，例如 #B44B36。'));
       } else {
         els.hexInput.classList.add('invalid');
       }
@@ -658,7 +741,7 @@ const APP_VERSION = '2.3.0';
 
   function showLoading(title, detail) {
     if (!els.loadingOverlay) return;
-    els.loadingTitle.textContent = title || '正在打开';
+    els.loadingTitle.textContent = title || T('正在打开');
     els.loadingDetail.textContent = detail || '';
     els.loadingOverlay.hidden = false;
     state.loading = true;
@@ -666,7 +749,7 @@ const APP_VERSION = '2.3.0';
     loadingTimer = setTimeout(() => {
       if (!state.loading) return;
       hideLoading();
-      toast('操作用时较长，请重试。');
+      toast(T('操作用时较长，请重试。'));
     }, 30000);
   }
 
@@ -712,9 +795,9 @@ const APP_VERSION = '2.3.0';
   function openConfirm(opts) {
     if (!els.confirmOverlay) return;
     state.confirmAction = typeof opts.onConfirm === 'function' ? opts.onConfirm : null;
-    els.confirmTitle.textContent = opts.title || '请确认';
+    els.confirmTitle.textContent = opts.title || T('请确认');
     els.confirmText.textContent = opts.text || '';
-    els.confirmOkBtn.textContent = opts.okLabel || '确定';
+    els.confirmOkBtn.textContent = opts.okLabel || T('确定');
     els.confirmOverlay.hidden = false;
     state.overlays.confirm = true;
     setTimeout(() => { try { els.confirmOkBtn.focus(); } catch (e) { /* ignore */ } }, 30);
@@ -755,7 +838,7 @@ const APP_VERSION = '2.3.0';
     else state.pickFolderReturn = 'home';
     state.matchName = '';
     if (!NATIVE) {
-      toast('浏览器预览暂不支持读取文件夹，请在Quilldove App 中使用。');
+      toast(T('浏览器预览暂不支持读取文件夹，请在Quilldove App 中使用。'));
       return;
     }
     bridgeCall('pickFolder', '');
@@ -765,25 +848,25 @@ const APP_VERSION = '2.3.0';
     if (!folderId) return;
     const folder = state.folders.find((f) => f.id === folderId);
     closeDrawer();
-    if (!NATIVE) { toast('请在Quilldove App 中打开本地文件夹。'); return; }
-    showLoading('正在打开文件夹', folder ? folder.name : '');
+    if (!NATIVE) { toast(T('请在Quilldove App 中打开本地文件夹。')); return; }
+    showLoading(T('正在打开文件夹'), folder ? folder.name : '');
     bridgeCall('openFolder', folderId);
   }
 
   function requestOpenRecent(key) {
     if (!key) return;
     closeDrawer();
-    if (!NATIVE) { toast('请在Quilldove App 中使用。'); return; }
+    if (!NATIVE) { toast(T('请在Quilldove App 中使用。')); return; }
     state.pendingOpenReturn = 'home';
-    showLoading('正在打开文档', '正在从本地读取…');
+    showLoading(T('正在打开文档'), T('正在从本地读取…'));
     bridgeCall('openRecent', key);
   }
 
   function requestOpenLibraryDoc(folderId, relativePath, title) {
     if (!folderId || !relativePath) return;
-    if (!NATIVE) { toast('请在Quilldove App 中使用。'); return; }
+    if (!NATIVE) { toast(T('请在Quilldove App 中使用。')); return; }
     state.pendingOpenReturn = 'folder';
-    showLoading('正在打开文档', title || relativePath);
+    showLoading(T('正在打开文档'), title || relativePath);
     bridgeCall('openLibraryDoc', folderId, relativePath);
   }
 
@@ -791,12 +874,12 @@ const APP_VERSION = '2.3.0';
     const folder = state.folders.find((f) => f.id === folderId);
     if (!folder) return;
     openConfirm({
-      title: '移除“' + folder.name + '”？',
-      text: '只会从Quilldove的书架中移除这个文件夹，不会删除设备上的任何文件。',
-      okLabel: '移除',
+      title: T('移除“{name}”？', { name: folder.name }),
+      text: T('只会从Quilldove的书架中移除这个文件夹，不会删除设备上的任何文件。'),
+      okLabel: T('移除'),
       onConfirm: function () {
-        showLoading('正在移除文件夹', folder.name);
-        state.pendingBootstrapToast = '已从书架移除文件夹。';
+        showLoading(T('正在移除文件夹'), folder.name);
+        state.pendingBootstrapToast = T('已从书架移除文件夹。');
         bridgeCall('removeFolder', folder.id);
       }
     });
@@ -805,12 +888,12 @@ const APP_VERSION = '2.3.0';
   function askClearRecents() {
     if (!state.recents.length) return;
     openConfirm({
-      title: '清空阅读记录？',
-      text: '最近阅读列表会被清空，本机上的文档、文件夹和阅读设置都不会受到影响。',
-      okLabel: '清空',
+      title: T('清空阅读记录？'),
+      text: T('最近阅读列表会被清空，本机上的文档、文件夹和阅读设置都不会受到影响。'),
+      okLabel: T('清空'),
       onConfirm: function () {
-        showLoading('正在清空阅读记录', '');
-        state.pendingBootstrapToast = '阅读记录已清空。';
+        showLoading(T('正在清空阅读记录'), '');
+        state.pendingBootstrapToast = T('阅读记录已清空。');
         bridgeCall('clearRecents');
       }
     });
@@ -827,7 +910,7 @@ const APP_VERSION = '2.3.0';
       if (!f || typeof f !== 'object' || typeof f.id !== 'string' || !f.id) return;
       out.push({
         id: f.id,
-        name: String(f.name || '未命名文件夹'),
+        name: String(f.name || T('未命名文件夹')),
         count: Math.max(0, Number(f.count) || 0)
       });
     });
@@ -841,7 +924,7 @@ const APP_VERSION = '2.3.0';
       if (!r || typeof r !== 'object' || typeof r.key !== 'string' || !r.key) return;
       out.push({
         key: r.key,
-        title: String(r.title || stripExt(r.name) || '未命名文档'),
+        title: String(r.title || stripExt(r.name) || T('未命名文档')),
         name: String(r.name || ''),
         source: ['library', 'file', 'share'].indexOf(r.source) >= 0 ? r.source : 'file',
         folderId: typeof r.folderId === 'string' ? r.folderId : null,
@@ -890,7 +973,7 @@ const APP_VERSION = '2.3.0';
   }
 
   function shortPathLabel(r) {
-    if (r.pathLabel) return r.pathLabel;
+    if (r.pathLabel) return localizeStoredLabel(r.pathLabel);
     if (r.folderName) return r.folderName;
     return sourceLabel(r.source);
   }
@@ -907,7 +990,7 @@ const APP_VERSION = '2.3.0';
       : (state.view === 'reader' && currentDoc && currentDoc.folderId ? currentDoc.folderId : null);
     els.sideRecents.replaceChildren();
     if (!state.recents.length) {
-      els.sideRecents.appendChild(sideEmpty('还没有阅读记录'));
+      els.sideRecents.appendChild(sideEmpty(T('还没有阅读记录')));
     } else {
       state.recents.slice(0, 6).forEach((r) => {
         const btn = el('button', 'side-item');
@@ -919,7 +1002,7 @@ const APP_VERSION = '2.3.0';
         if (active) btn.classList.add('active');
         btn.appendChild(iconSvg('i-file-text'));
         const text = el('span', 'side-item-text');
-        text.appendChild(el('span', 'side-item-title', r.title || stripExt(r.name) || '未命名文档'));
+        text.appendChild(el('span', 'side-item-title', r.title || stripExt(r.name) || T('未命名文档')));
         text.appendChild(el('span', 'side-item-sub', shortPathLabel(r)));
         btn.appendChild(text);
         els.sideRecents.appendChild(btn);
@@ -927,7 +1010,7 @@ const APP_VERSION = '2.3.0';
     }
     els.sideFolders.replaceChildren();
     if (!state.folders.length) {
-      els.sideFolders.appendChild(sideEmpty('还没有添加文件夹'));
+      els.sideFolders.appendChild(sideEmpty(T('还没有添加文件夹')));
     } else {
       state.folders.forEach((f) => {
         const btn = el('button', 'side-item');
@@ -939,7 +1022,7 @@ const APP_VERSION = '2.3.0';
         btn.appendChild(iconSvg('i-folder'));
         const text = el('span', 'side-item-text');
         text.appendChild(el('span', 'side-item-title', f.name));
-        text.appendChild(el('span', 'side-item-sub', (f.count || 0) + ' 篇文档'));
+        text.appendChild(el('span', 'side-item-sub', T('{n} 篇文档', { n: f.count || 0 })));
         btn.appendChild(text);
         els.sideFolders.appendChild(btn);
       });
@@ -954,10 +1037,10 @@ const APP_VERSION = '2.3.0';
     let seen = false;
     try { seen = localStorage.getItem(WELCOME_STORAGE) === '1'; } catch (e) { seen = true; }
     if (!seen && !hasData) {
-      heading.textContent = '欢迎使用Quilldove。';
+      heading.textContent = T('欢迎使用Quilldove。');
       try { localStorage.setItem(WELCOME_STORAGE, '1'); } catch (e) { /* ignore */ }
     } else {
-      heading.textContent = '该有的都有，其余的都没有。';
+      heading.textContent = T('该有的都有，其余的都没有。');
     }
   }
 
@@ -969,7 +1052,7 @@ const APP_VERSION = '2.3.0';
     els.recentsSection.hidden = recents.length === 0;
     els.foldersSection.hidden = folders.length === 0;
     els.welcomeCard.hidden = hasData;
-    els.folderCount.textContent = folders.length ? (folders.length + ' 个文件夹') : '';
+    els.folderCount.textContent = folders.length ? T('{n} 个文件夹', { n: folders.length }) : '';
     els.recentList.replaceChildren();
     recents.forEach((r) => {
       const btn = el('button', 'recent-item');
@@ -981,7 +1064,7 @@ const APP_VERSION = '2.3.0';
       icon.appendChild(iconSvg(r.source === 'library' ? 'i-book-open' : 'i-file-text'));
       btn.appendChild(icon);
       const info = el('span', 'recent-info');
-      info.appendChild(el('span', 'recent-title', r.title || stripExt(r.name) || '未命名文档'));
+      info.appendChild(el('span', 'recent-title', r.title || stripExt(r.name) || T('未命名文档')));
       info.appendChild(el('span', 'recent-meta', recentMeta(r)));
       btn.appendChild(info);
       btn.appendChild(iconSvg('i-chevron-right', 'recent-chevron'));
@@ -999,15 +1082,15 @@ const APP_VERSION = '2.3.0';
       open.appendChild(icon);
       const info = el('span', 'folder-info');
       info.appendChild(el('span', 'folder-name', f.name));
-      info.appendChild(el('span', 'folder-sub', f.count > 0 ? (f.count + ' 篇文档') : '空文件夹'));
+      info.appendChild(el('span', 'folder-sub', f.count > 0 ? T('{n} 篇文档', { n: f.count }) : T('空文件夹')));
       open.appendChild(info);
       card.appendChild(open);
       const remove = el('button', 'folder-remove');
       remove.type = 'button';
       remove.dataset.action = 'remove-folder';
       remove.dataset.folder = f.id;
-      remove.setAttribute('aria-label', '移除文件夹 ' + f.name);
-      remove.title = '移除文件夹';
+      remove.setAttribute('aria-label', T('移除文件夹 {name}', { name: f.name }));
+      remove.title = T('移除文件夹');
       remove.appendChild(iconSvg('i-trash'));
       card.appendChild(remove);
       els.folderList.appendChild(card);
@@ -1019,16 +1102,16 @@ const APP_VERSION = '2.3.0';
     if (!els.folderView) return;
     const folder = state.activeFolder;
     if (!folder) return;
-    els.folderTitle.textContent = folder.name || '未命名文件夹';
+    els.folderTitle.textContent = folder.name || T('未命名文件夹');
     const docs = state.activeFolderDocs || [];
     const hasSubdirs = docs.some((d) => d && d.dir);
-    if (!docs.length) els.folderSub.textContent = '仅显示 Markdown 文件 · 可通过右上角添加其他文件夹';
-    else els.folderSub.textContent = docs.length + ' 篇文档' + (hasSubdirs ? ' · 包含子文件夹' : '');
+    if (!docs.length) els.folderSub.textContent = T('仅显示 Markdown 文件 · 可通过右上角添加其他文件夹');
+    else els.folderSub.textContent = T('{n} 篇文档', { n: docs.length }) + (hasSubdirs ? ' · ' + T('包含子文件夹') : '');
     els.folderDocList.replaceChildren();
     if (!docs.length) {
       const empty = el('div', 'doc-empty');
-      empty.appendChild(el('strong', '', '这里还没有 Markdown 文档'));
-      empty.appendChild(document.createTextNode('点击右上角“添加文件夹”，选择包含 .md 文件的文件夹。'));
+      empty.appendChild(el('strong', '', T('这里还没有 Markdown 文档')));
+      empty.appendChild(document.createTextNode(T('点击右上角“添加文件夹”，选择包含 .md 文件的文件夹。')));
       els.folderDocList.appendChild(empty);
       return;
     }
@@ -1090,13 +1173,13 @@ const APP_VERSION = '2.3.0';
     openBtn.dataset.diagramId = block.dataset.diagramId;
     openBtn.hidden = true;
     openBtn.appendChild(iconSvg('i-maximize'));
-    openBtn.appendChild(el('span', '', '全屏'));
+    openBtn.appendChild(el('span', '', T('全屏')));
     head.appendChild(openBtn);
     block.appendChild(head);
     const canvas = el('div', 'mermaid-canvas');
     const loading = el('div', 'mermaid-loading');
     loading.appendChild(el('span', 'spinner small'));
-    loading.appendChild(el('span', '', '正在绘制图表…'));
+    loading.appendChild(el('span', '', T('正在绘制图表…')));
     canvas.appendChild(loading);
     block.appendChild(canvas);
     block.__mermaidSource = source;
@@ -1127,9 +1210,9 @@ const APP_VERSION = '2.3.0';
       const copyBtn = el('button', 'code-copy');
       copyBtn.type = 'button';
       copyBtn.dataset.action = 'copy-code';
-      copyBtn.setAttribute('aria-label', '复制代码');
+      copyBtn.setAttribute('aria-label', T('复制代码'));
       copyBtn.appendChild(iconSvg('i-copy'));
-      copyBtn.appendChild(el('span', '', '复制'));
+      copyBtn.appendChild(el('span', '', T('复制')));
       head.appendChild(copyBtn);
       wrapper.appendChild(head);
       pre.replaceWith(wrapper);
@@ -1216,15 +1299,15 @@ const APP_VERSION = '2.3.0';
       state.imageIssues.external += 1;
       setNotice('external-images', {
         warn: true,
-        title: '在线图片未加载',
-        text: state.imageIssues.external + ' 张在线图片不会加载，阅读过程保持完全离线。'
+        title: T('在线图片未加载'),
+        text: T('{n} 张在线图片不会加载，阅读过程保持完全离线。', { n: state.imageIssues.external })
       });
     } else {
       state.imageIssues.local += 1;
       setNotice('local-images', {
         warn: true,
-        title: '部分图片未能显示',
-        text: state.imageIssues.local + ' 张图片无法读取，请确认图片位于已打开的文件夹中。'
+        title: T('部分图片未能显示'),
+        text: T('{n} 张图片无法读取，请确认图片位于已打开的文件夹中。', { n: state.imageIssues.local })
       });
     }
   }
@@ -1236,11 +1319,11 @@ const APP_VERSION = '2.3.0';
     if ((!img.isConnected && !ctx.root.contains(img)) || state.docRunId !== ctx.runId) return;
     const holder = el(inline ? 'span' : 'div', 'image-missing' + (inline ? ' inline' : ''));
     if (inline) {
-      holder.appendChild(el('span', '', '图片不可用'));
+      holder.appendChild(el('span', '', T('图片不可用')));
       holder.title = reason;
     } else {
       holder.appendChild(iconSvg('i-image'));
-      holder.appendChild(el('strong', '', '图片未能显示'));
+      holder.appendChild(el('strong', '', T('图片未能显示')));
       holder.appendChild(el('span', '', reason));
     }
     img.replaceWith(holder);
@@ -1255,28 +1338,28 @@ const APP_VERSION = '2.3.0';
       replaceImageWithPlaceholder(img, reason, inline, ctx);
     };
     if (!rawSrc) {
-      finishMissing('图片地址为空', IMAGE_MISSING_LOCAL);
+      finishMissing(T('图片地址为空'), IMAGE_MISSING_LOCAL);
       return;
     }
     if (/^https?:/i.test(rawSrc) || rawSrc.startsWith('//')) {
-      finishMissing('在线图片不会加载（应用保持离线）', IMAGE_MISSING_EXTERNAL);
+      finishMissing(T('在线图片不会加载（应用保持离线）'), IMAGE_MISSING_EXTERNAL);
       return;
     }
     if (/^data:/i.test(rawSrc)) {
       if (!/^data:image\/(png|jpe?g|gif|webp|bmp|avif);/i.test(rawSrc)) {
-        finishMissing('不支持这种内嵌图片格式', IMAGE_MISSING_LOCAL);
+        finishMissing(T('不支持这种内嵌图片格式'), IMAGE_MISSING_LOCAL);
         return;
       }
       bindImageSource(img, rawSrc, originalSrc, finishMissing, ctx);
       return;
     }
     if (/^[a-z][a-z0-9+.-]*:/i.test(rawSrc)) {
-      finishMissing('不支持直接读取此图片地址', IMAGE_MISSING_LOCAL);
+      finishMissing(T('不支持直接读取此图片地址'), IMAGE_MISSING_LOCAL);
       return;
     }
     const doc = ctx.doc;
     if (!doc || !doc.folderId) {
-      finishMissing('从文件夹打开文档后才能显示本地图片', IMAGE_MISSING_LOCAL);
+      finishMissing(T('从文件夹打开文档后才能显示本地图片'), IMAGE_MISSING_LOCAL);
       return;
     }
     let cleanSrc = rawSrc;
@@ -1287,13 +1370,13 @@ const APP_VERSION = '2.3.0';
     const decoded = safeDecode(cleanSrc).replace(/\\/g, '/');
     const rel = resolveRelativePath(dirnameOf(doc.relativePath || ''), decoded);
     if (!rel) {
-      finishMissing('图片路径超出了已打开的文件夹', IMAGE_MISSING_LOCAL);
+      finishMissing(T('图片路径超出了已打开的文件夹'), IMAGE_MISSING_LOCAL);
       return;
     }
     let dataUrl = '';
     if (NATIVE) dataUrl = String(bridgeCall('loadImageData', doc.folderId, rel) || '');
     if (!dataUrl || !/^data:image\//i.test(dataUrl)) {
-      finishMissing('未找到图片，或无法读取：' + rel, IMAGE_MISSING_LOCAL);
+      finishMissing(T('未找到图片，或无法读取：{path}', { path: rel }), IMAGE_MISSING_LOCAL);
       return;
     }
     bindImageSource(img, dataUrl, originalSrc, finishMissing, ctx);
@@ -1304,7 +1387,7 @@ const APP_VERSION = '2.3.0';
     const fail = function () {
       if (settled) return;
       settled = true;
-      finishMissing('图片内容无法解码或已损坏', IMAGE_MISSING_LOCAL);
+      finishMissing(T('图片内容无法解码或已损坏'), IMAGE_MISSING_LOCAL);
     };
     img.addEventListener('load', function () {
       if (settled) return;
@@ -1367,10 +1450,13 @@ const APP_VERSION = '2.3.0';
   function renderDocMeta(doc, stats) {
     if (!els.docMeta) return;
     els.docMeta.replaceChildren();
-    const parts = ['约 ' + formatNumber(stats.units) + ' 字', '约 ' + Math.max(1, Math.ceil(stats.units / 350)) + ' 分钟'];
+    const parts = [
+      T('约 {n} 字', { n: formatNumber(stats.units) }),
+      T('约 {n} 分钟', { n: Math.max(1, Math.ceil(stats.units / 350)) })
+    ];
     const day = formatDay(doc.modified);
     if (day) parts.push(day);
-    const pathLabel = doc.pathLabel || doc.folderName || sourceLabel(doc.source);
+    const pathLabel = localizeStoredLabel(doc.pathLabel) || doc.folderName || sourceLabel(doc.source);
     if (pathLabel) parts.push(pathLabel);
     parts.forEach((part, index) => {
       if (index) {
@@ -1386,7 +1472,7 @@ const APP_VERSION = '2.3.0';
     if (!els.outlineList) return;
     els.outlineList.replaceChildren();
     if (!state.outline.length) {
-      els.outlineList.appendChild(el('div', 'outline-empty', '这篇文档没有标题。'));
+      els.outlineList.appendChild(el('div', 'outline-empty', T('这篇文档没有标题。')));
       return;
     }
     state.outline.forEach((entry) => {
@@ -1419,7 +1505,7 @@ const APP_VERSION = '2.3.0';
     els.readerContent.replaceChildren();
     els.docNotices.replaceChildren();
     els.docTitle.textContent = displayTitle(doc);
-    els.docPath.textContent = doc.pathLabel || doc.folderName || sourceLabel(doc.source);
+    els.docPath.textContent = localizeStoredLabel(doc.pathLabel) || doc.folderName || sourceLabel(doc.source);
     els.docEnd.hidden = false;
     els.backToTop.hidden = true;
     if (els.progressFill) els.progressFill.style.transform = 'scaleX(0)';
@@ -1446,7 +1532,7 @@ const APP_VERSION = '2.3.0';
     }
     if (renderFailed) {
       clean = '<pre class="md-code-pre" data-lang="MARKDOWN"><code class="hljs">' + escapeHtml(text) + '</code></pre>';
-      setNotice('render-failed', { warn: true, title: '渲染遇到问题', text: '已改用纯文本方式显示这篇文档。' });
+      setNotice('render-failed', { warn: true, title: T('渲染遇到问题'), text: T('已改用纯文本方式显示这篇文档。') });
     }
     try {
       // Build and hydrate the document in an inert <template> first. Attaching
@@ -1461,11 +1547,11 @@ const APP_VERSION = '2.3.0';
       state.outline = [];
       state.mermaidBlocks = [];
       els.readerContent.innerHTML = '<pre class="md-code-pre" data-lang="MARKDOWN"><code class="hljs">' + escapeHtml(text) + '</code></pre>';
-      setNotice('render-failed', { warn: true, title: '渲染遇到问题', text: '部分内容无法排版，已改用纯文本方式显示。' });
+      setNotice('render-failed', { warn: true, title: T('渲染遇到问题'), text: T('部分内容无法排版，已改用纯文本方式显示。') });
     }
     if (runId !== state.docRunId) return;
     if (!text.trim()) {
-      setNotice('empty-doc', { warn: false, title: '文档为空', text: '这篇 Markdown 文档还没有正文内容。' });
+      setNotice('empty-doc', { warn: false, title: T('文档为空'), text: T('这篇 Markdown 文档还没有正文内容。') });
     }
     const stats = readingUnits(els.readerContent);
     renderDocMeta(doc, stats);
@@ -1563,7 +1649,7 @@ const APP_VERSION = '2.3.0';
 
   function openDocument(doc, opts) {
     if (!doc || typeof doc !== 'object' || typeof doc.markdown !== 'string') {
-      toast('这篇文档暂时无法打开。');
+      toast(T('这篇文档暂时无法打开。'));
       return;
     }
     opts = opts || {};
@@ -1640,19 +1726,19 @@ const APP_VERSION = '2.3.0';
 
   function updateTopbar() {
     if (!els.topbarTitle) return;
-    let eyebrow = '本地优先';
-    let title = '我的书架';
+    let eyebrow = T('本地优先');
+    let title = T('我的书架');
     if (state.view === 'folder') {
-      eyebrow = '我的文件夹';
-      title = (state.activeFolder && state.activeFolder.name) || '文件夹';
+      eyebrow = T('我的文件夹');
+      title = (state.activeFolder && state.activeFolder.name) || T('文件夹');
     } else if (state.view === 'reader') {
       const doc = state.currentDoc;
       if (doc) {
         eyebrow = doc.folderName || sourceLabel(doc.source);
         title = displayTitle(doc);
       } else {
-        eyebrow = '阅读';
-        title = '未命名文档';
+        eyebrow = T('阅读');
+        title = T('未命名文档');
       }
     }
     els.topbarEyebrow.textContent = eyebrow;
@@ -1739,12 +1825,12 @@ const APP_VERSION = '2.3.0';
       script.async = true;
       script.onload = function () {
         if (window.mermaid) resolve(window.mermaid);
-        else { mermaidPromise = null; reject(new Error('Mermaid 未能初始化')); }
+        else { mermaidPromise = null; reject(new Error(T('Mermaid 未能初始化'))); }
       };
       script.onerror = function () {
         script.remove();
         mermaidPromise = null;
-        reject(new Error('无法加载 Mermaid 渲染器'));
+        reject(new Error(T('无法加载 Mermaid 渲染器')));
       };
       document.head.appendChild(script);
     });
@@ -1881,7 +1967,7 @@ const APP_VERSION = '2.3.0';
       const wrap = el('div', 'mermaid-error');
       const note = el('div', 'mermaid-error-note');
       note.appendChild(iconSvg('i-alert'));
-      note.appendChild(el('span', '', '图表未能渲染，已显示原始代码。'));
+      note.appendChild(el('span', '', T('图表未能渲染，已显示原始代码。')));
       wrap.appendChild(note);
       const pre = el('pre', 'mermaid-source');
       pre.appendChild(el('code', '', source));
@@ -1892,8 +1978,8 @@ const APP_VERSION = '2.3.0';
     state.mermaidErrors += 1;
     setNotice('mermaid-error', {
       warn: true,
-      title: 'Mermaid 图表渲染失败',
-      text: state.mermaidErrors + ' 个图表无法渲染，已显示原始代码。'
+      title: T('Mermaid 图表渲染失败'),
+      text: T('{n} 个图表无法渲染，已显示原始代码。', { n: state.mermaidErrors })
     });
   }
 
@@ -1920,9 +2006,9 @@ const APP_VERSION = '2.3.0';
       }
       if (!isBlockCurrent(block, runId) || block.__mermaidJob !== jobId) return;
       const svgString = result && result.svg ? result.svg : '';
-      if (!svgString) throw new Error('Mermaid 返回了空的图表');
+      if (!svgString) throw new Error(T('Mermaid 返回了空的图表'));
       const svg = sanitizeMermaidSvg(svgString);
-      if (!svg) throw new Error('图表 SVG 无法解析');
+      if (!svg) throw new Error(T('图表 SVG 无法解析'));
       const natural = svgNaturalWidth(svg);
       const wide = natural > 680;
       svg.style.maxWidth = wide ? 'none' : Math.ceil(natural) + 'px';
@@ -1932,7 +2018,7 @@ const APP_VERSION = '2.3.0';
       const existingTitle = svg.querySelector('title');
       if (!existingTitle) {
         const titleEl = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-        titleEl.textContent = 'Mermaid 图表';
+        titleEl.textContent = T('Mermaid 图表');
         svg.insertBefore(titleEl, svg.firstChild);
       }
       const canvas = block.querySelector('.mermaid-canvas');
@@ -1973,7 +2059,7 @@ const APP_VERSION = '2.3.0';
     els.lightboxBody.replaceChildren();
     const img = el('img');
     img.src = src;
-    img.alt = alt || '图片预览';
+    img.alt = alt || T('图片预览');
     els.lightboxBody.appendChild(img);
     els.lightboxCaption.textContent = alt || '';
     els.lightbox.hidden = false;
@@ -1998,7 +2084,7 @@ const APP_VERSION = '2.3.0';
 
   function openDiagram(diagramId) {
     const original = currentDiagramSvg(diagramId);
-    if (!original) { toast('图表还未准备好，请稍候。'); return; }
+    if (!original) { toast(T('图表还未准备好，请稍候。')); return; }
     const svg = original.cloneNode(true);
     svg.removeAttribute('style');
     // Preserve a natural display size; sizing is controlled by the stage width.
@@ -2295,19 +2381,19 @@ const APP_VERSION = '2.3.0';
     const code = wrapper ? wrapper.querySelector('pre code, pre') : null;
     if (!code) return;
     copyText(code.textContent || '').then(function (ok) {
-      if (!ok) { toast('复制失败，请长按代码手动复制。'); return; }
+      if (!ok) { toast(T('复制失败，请长按代码手动复制。')); return; }
       btn.classList.add('copied');
       const use = btn.querySelector('use');
       if (use) use.setAttribute('href', '#i-check');
       const label = btn.querySelector('span');
-      if (label) label.textContent = '已复制';
+      if (label) label.textContent = T('已复制');
       setTimeout(function () {
         if (!btn.isConnected) return;
         btn.classList.remove('copied');
         const oldUse = btn.querySelector('use');
         if (oldUse) oldUse.setAttribute('href', '#i-copy');
         const oldLabel = btn.querySelector('span');
-        if (oldLabel) oldLabel.textContent = '复制';
+        if (oldLabel) oldLabel.textContent = T('复制');
       }, 1600);
     });
   }
@@ -2332,14 +2418,14 @@ const APP_VERSION = '2.3.0';
     }
     if (/^(https?:)?\/\//i.test(rawHref) || /^(mailto:|tel:)/i.test(rawHref)) {
       copyText(rawHref).then(function (ok) {
-        if (ok) toast('外部链接已复制，可到浏览器中打开。', 2800);
-        else toast('离线模式不会直接打开外部链接。', 2800);
+        if (ok) toast(T('外部链接已复制，可到浏览器中打开。'), 2800);
+        else toast(T('离线模式不会直接打开外部链接。'), 2800);
       });
       return;
     }
     if (/^[a-z][a-z0-9+.-]*:/i.test(rawHref)) {
       if (/^javascript:/i.test(rawHref)) return;
-      toast('离线阅读器不会直接打开这种链接。');
+      toast(T('离线阅读器不会直接打开这种链接。'));
       return;
     }
     const doc = state.currentDoc;
@@ -2353,40 +2439,40 @@ const APP_VERSION = '2.3.0';
       return;
     }
     if (!doc || !doc.folderId) {
-      toast('这个链接指向其他文件，请先从文件夹中打开当前文档。');
+      toast(T('这个链接指向其他文件，请先从文件夹中打开当前文档。'));
       return;
     }
     if (/\/$/.test(pathPart)) {
-      toast('不能直接打开文件夹链接。');
+      toast(T('不能直接打开文件夹链接。'));
       return;
     }
     const decoded = safeDecode(pathPart).replace(/\\/g, '/');
     const rel = resolveRelativePath(dirnameOf(doc.relativePath || ''), decoded);
     if (!rel) {
-      toast('无法打开这个链接：路径超出了已打开的文件夹。');
+      toast(T('无法打开这个链接：路径超出了已打开的文件夹。'));
       return;
     }
     if (!NATIVE) {
-      toast('请在Quilldove App 中打开同文件夹内的链接。');
+      toast(T('请在Quilldove App 中打开同文件夹内的链接。'));
       return;
     }
     if (isImagePath(rel)) {
       const ok = bridgeCall('openRelativeAsset', rel, mimeForPath(rel));
-      if (ok === false) toast('无法用其他应用打开这张图片。');
+      if (ok === false) toast(T('无法用其他应用打开这张图片。'));
       return;
     }
     if (isMarkdownName(rel)) {
       const result = bridgeCall('openRelativeDoc', rel, fragment);
       let linked = null;
       try { linked = typeof result === 'string' ? JSON.parse(result) : result; } catch (err) { linked = null; }
-      if (!linked || typeof linked !== 'object') { toast('无法读取链接指向的文档。'); return; }
+      if (!linked || typeof linked !== 'object') { toast(T('无法读取链接指向的文档。')); return; }
       if (linked.error) { toast(String(linked.error)); return; }
-      if (typeof linked.markdown !== 'string') { toast('链接指向的内容不是可读取的文档。'); return; }
+      if (typeof linked.markdown !== 'string') { toast(T('链接指向的内容不是可读取的文档。')); return; }
       openDocument(linked, { returnView: state.readerReturnView });
       return;
     }
     const ok = bridgeCall('openRelativeAsset', rel, mimeForPath(rel));
-    if (ok === false) toast('无法用其他应用打开这个文件。');
+    if (ok === false) toast(T('无法用其他应用打开这个文件。'));
   }
 
   // ---------------------------------------------------------------------------
@@ -2471,6 +2557,11 @@ const APP_VERSION = '2.3.0';
       case 'open-appearance':
         openAppearance();
         break;
+      case 'set-language': {
+        const language = actionEl.dataset.language === 'en' ? 'en' : 'zh-CN';
+        if (language !== settings.language) applySettingsPatch({ language: language }, { persist: 'now' });
+        break;
+      }
       case 'toggle-reader-more':
         toggleReaderMore();
         break;
@@ -2610,7 +2701,7 @@ const APP_VERSION = '2.3.0';
       if (evt.type === 'error') {
         hideLoadingAfterEvent();
         state.pendingOpenReturn = 'home';
-        toast(evt.message || '操作没有完成，请重试。', 3000);
+        toast(evt.message || T('操作没有完成，请重试。'), 3000);
         return;
       }
       if (evt.type === 'folder') {
@@ -2642,7 +2733,7 @@ const APP_VERSION = '2.3.0';
         renderFolder();
         state.scroll.folder = 0;
         switchView('folder', { initial: false });
-        if (evt.matchRequested) toast('没有找到同名文档，已打开文件夹，请手动选择。', 3000);
+        if (evt.matchRequested) toast(T('没有找到同名文档，已打开文件夹，请手动选择。'), 3000);
         state.matchName = '';
         state.pickFolderReturn = 'home';
         return;
@@ -2661,7 +2752,7 @@ const APP_VERSION = '2.3.0';
     } catch (err) {
       hideLoadingAfterEvent();
       console.error('failed to handle native event', err);
-      toast('操作没有完成，请重试。');
+      toast(T('操作没有完成，请重试。'));
     }
   }
 
@@ -2779,15 +2870,15 @@ const APP_VERSION = '2.3.0';
     input.addEventListener('change', function () {
       const file = input.files && input.files[0];
       if (!file) { clean(); return; }
-      if (file.size > MAX_DOC_SIZE) { toast('文件超过 8 MB，无法在浏览器预览中打开。'); clean(); return; }
+      if (file.size > MAX_DOC_SIZE) { toast(T('文件超过 8 MB，无法在浏览器预览中打开。')); clean(); return; }
       file.text().then(function (text) {
         clean();
         openDocument({
-          title: stripExt(file.name || '未命名文档'), name: file.name || '未命名文档', markdown: text,
-          folderId: null, folderName: null, relativePath: null, pathLabel: '本地文件', source: 'file',
+          title: stripExt(file.name || T('未命名文档')), name: file.name || T('未命名文档'), markdown: text,
+          folderId: null, folderName: null, relativePath: null, pathLabel: T('本地文件'), source: 'file',
           key: null, uriString: '', fragment: '', size: file.size || 0, modified: file.lastModified || 0
         }, { returnView: 'home' });
-      }).catch(function () { clean(); toast('无法读取这个文件，请重试。'); });
+      }).catch(function () { clean(); toast(T('无法读取这个文件，请重试。')); });
     });
     input.addEventListener('cancel', clean);
     input.click();
@@ -2826,9 +2917,21 @@ const APP_VERSION = '2.3.0';
     };
   }
 
+  function readInitialLanguage() {
+    if (NATIVE) return normalizedLanguage(bridgeCall('getLanguage'));
+    try {
+      const saved = JSON.parse(localStorage.getItem(THEME_STORAGE) || 'null');
+      return normalizedLanguage(saved && saved.language);
+    } catch (err) {
+      return 'zh-CN';
+    }
+  }
+
   function init() {
     cacheEls();
     installBridge();
+    settings = normalizeSettings(Object.assign({}, settings, { language: readInitialLanguage() }));
+    if (I18N) I18N.init(settings.language);
     buildSwatches();
     initMarkdown();
     bindEvents();

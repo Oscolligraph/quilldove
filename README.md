@@ -7,7 +7,7 @@
 把字写下来，让心静下来。
 
 [![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#下载与安装)
-[![Version](https://img.shields.io/badge/version-2.3.0-B54832)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.3.1-B54832)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-2F6D5A)](LICENSE)
 [![No account](https://img.shields.io/badge/account-not%20required-777777)](#隐私与权限)
 
@@ -29,7 +29,8 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 它从 1.0 的纯阅读器“墨笺”演进而来。2.0 更换了全新的名字与签名，并加入了所见即所得编辑、源码模式、
 本地写回和应用内检查更新；2.1 新增把整篇 Markdown 排成清晰 PNG 长图、在应用内直接导出保存的能力；
 2.2 进一步让长行内代码在版心内自动换行，把超过单张高度上限的长图按安全边界自动分成多张，并默认保存到系统相册；
-2.3 加入可编辑的 Word（`.docx`）与可搜索的 PDF 文档导出（均为 A4 纵向），并修复“跟随系统”外观不随系统深浅变化的问题。
+2.3 加入可编辑的 Word（`.docx`）与可搜索的 PDF 文档导出（均为 A4 纵向），并修复“跟随系统”外观不随系统深浅变化的问题；
+2.3.1 新增中英双语界面，默认简体中文，可在设置中即时切换为 English。
 
 ## 特性
 
@@ -52,6 +53,9 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
   Android 8/9 走系统保存对话框。整篇本地生成、不修改原稿。
 - **克制的个性**：浅色 / 深色 / 跟随系统（跟随系统会随系统深浅变化即时切换，手动选择浅色或深色时不受系统影响）；六套预设主题色，还可通过色相、饱和度、明度或 HEX 自定义主题色；
   正文字号 14–24 px；宋体 / 黑体两种正文风格。设置立即生效并自动保存。
+- **中英双语界面**：在阅读设置 →「界面语言」中选择简体中文（默认）或 English，界面立即切换并记住选择。
+  首页、阅读、编辑、设置、导出与更新等应用自有界面文案及提示随语言切换；你的文档标题、正文、输入内容、文件名和文件夹名不会被翻译。
+  系统文件选择器等平台界面文案仍由 Android 系统决定。
 - **没有网络也能用**：除“检查更新”外，应用不会发起网络请求；WebView 层禁止加载外部脚本、样式、图片和字体。
 - **应用内更新**：手动或启动时检查 GitHub Releases，展示更新说明、下载安装包，安装前校验应用归属、版本号和签名证书。
 - **为平板和手机都做了适配**：横屏、平板宽屏自动切换为侧边栏布局，手机使用抽屉与底部弹层。
@@ -71,7 +75,7 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 | ![Android 原生阅读](docs/screenshots/android-reader.png) | ![Android 原生编辑器](docs/screenshots/editor-mobile.png) | ![更新面板](docs/screenshots/update-available.png) |
 
 > 说明：`update-available.png` 使用测试桥接展示更新流程的 UI，图中版本不一定对应当前可下载版本；当前公开 Release 版本为
-> v2.2.0（v2.3.0 为本地候选、尚未发布），是否可更新取决于仓库是否已发布更高版本的 Release。截图中的书目、文本均为演示内容。
+> v2.3.0（v2.3.1 为本地候选、尚未发布），是否可更新取决于仓库是否已发布更高版本的 Release。截图中的书目、文本均为演示内容。
 
 ## 下载与安装
 
@@ -95,8 +99,9 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 3. **新建 / 编辑**：首页「新建 Markdown 文档」→ 直接输入 → 右上角「保存」→ 选择保存位置与文件名。
    打开已授权文件夹中的文档后，编辑并保存会直接写回原文件。
 4. **换主题**：右上角 `Aa` → 外观（浅色 / 深色 / 跟随系统）、主题色、字号、字体，所有更改实时生效并保存。
-5. **检查更新**：侧边栏 / 抽屉底部「检查更新」。
-6. **导出文档**：阅读页右上角 `…` →「导出文档」，选择长图 PNG、Word 或 PDF。长图可选纸白或当前外观，Android 10+ 直接保存到系统相册 `Pictures/Quilldove`，超长文档自动分成按序号命名的多张；Word / PDF 固定 A4 白底黑字，Android 10+ 保存到 `Download/Quilldove`，重名自动编号。Android 8/9 走系统保存选择器。
+5. **切换界面语言**：右上角 `Aa` →「界面语言」选择「简体中文」或「English」。切换立即生效并自动保存，下次启动继续沿用。
+6. **检查更新**：侧边栏 / 抽屉底部「检查更新」。
+7. **导出文档**：阅读页右上角 `…` →「导出文档」，选择长图 PNG、Word 或 PDF。长图可选纸白或当前外观，Android 10+ 直接保存到系统相册 `Pictures/Quilldove`，超长文档自动分成按序号命名的多张；Word / PDF 固定 A4 白底黑字，Android 10+ 保存到 `Download/Quilldove`，重名自动编号。Android 8/9 走系统保存选择器。
 
 想先看看效果，可以把 [`examples/welcome`](examples/welcome) 整个文件夹复制到手机，然后在 Quilldove 中「打开文件夹」，
 里面是一篇可读、可编辑、带封面图、公式、任务列表和 Mermaid 图表的欢迎文档。
@@ -123,7 +128,7 @@ Quilldove开源发布包/
 ├── README.md                     # 你正在读的文件
 ├── LICENSE                       # MIT
 ├── CHANGELOG.md                  # 版本变更记录
-├── VERSION                       # 当前版本号（2.3.0）
+├── VERSION                       # 当前版本号（2.3.1）
 ├── app/src/main/
 │   ├── AndroidManifest.xml
 │   ├── assets/www/               # 原生 HTML/CSS/JS 界面与打包好的离线依赖、字体
@@ -132,11 +137,14 @@ Quilldove开源发布包/
 │   │   ├── doc-export.html       # Word / PDF 导出专用离线排版与打印页
 │   │   ├── css/{app,markdown,editor,kaTeX,export,doc-export}.css
 │   │   ├── js/{app,editor,updater,render-core,export,export-ui,doc-export,docx-writer,math-omml}.js
+│   │   ├── js/i18n.js 与 i18n-*.js   # 中英界面文案运行时与各模块英语词典
 │   │   ├── js/{vendor,mermaid.min}.js
 │   │   └── fonts/, css/fonts/
 │   ├── java/io/github/oscolligraph/quilldove/
 │   │   ├── MainActivity.java     # WebView 宿主、SAF 选择器、返回键与系统栏
 │   │   ├── AppStore.java         # 设置、最近记录、目录扫描、读写与文本解码
+│   │   ├── AppText.java          # 原生界面文案中英词典与格式化
+│   │   ├── DocumentExportText.java # Word / PDF 导出页面占位文案词典
 │   │   ├── UpdateManager.java    # GitHub Releases 检查、下载与签名/版本校验
 │   │   ├── ExportManager.java    # 独立导出 WebView、分页与切片取像素、相册保存（旧系统回退 SAF）与生命周期
 │   │   ├── DocumentExportManager.java # 独立文档导出 WebView、DOCX 构建、PDF 打印与保存
@@ -171,12 +179,12 @@ Quilldove开源发布包/
 - Bash（Linux / macOS；Windows 使用 Git Bash 或 WSL）
 
 ```bash
-# 无签名构建（输出 release/Quilldove-v2.3.0-unsigned.apk，仅供检查）
+# 无签名构建（输出 release/Quilldove-v2.3.1-unsigned.apk，仅供检查）
 export ANDROID_HOME="$HOME/Android/Sdk"
 export JAVA_HOME=/path/to/jdk-17
 bash scripts/build-apk.sh
 
-# 用发布密钥签名（输出 release/Quilldove-v2.3.0.apk）
+# 用发布密钥签名（输出 release/Quilldove-v2.3.1.apk）
 export QUILLDOVE_KEYSTORE=/secure/path/quilldove-release.p12
 export QUILLDOVE_KS_PASS_FILE=/secure/path/keystore-pass.txt   # 只有密码的文本文件
 export QUILLDOVE_KEY_ALIAS=quilldove                           # 默认值，可省略
@@ -202,6 +210,9 @@ npm test
 通过模拟的 Android 桥接跑完 29 项桌面 + 手机视口检查：阅读渲染、任务 / 公式 / Mermaid 往返、搜索、目录、主题、
 更新面板状态机、未保存提示、另存为、失败重试、移动端无横向溢出，以及长图导出的固定宽度、短文档高度、预检提示、
 溢出拒绝、长行内代码换行、按安全边界自动分页、超限 / 超页数拒绝与相册保存结果等。截图输出到 `tests/artifacts/`。
+
+`tests/i18n-smoke.mjs` 另外覆盖 8 组中英双语流程：默认中文、设置即时切换与持久化、重载后继承、切换时保留搜索 / 目录 / 滚动位置、
+用户内容不译、编辑器与导出面板英文文案、导出页及文档导出页的语言快照和回退。`npm test` 会依次运行原有与新增的浏览器测试。
 
 2.3 的 Word / PDF 导出与系统主题联动另由仓库外的验收脚本覆盖：浏览器内检查 DOCX 结构、OMML 公式、样式与
 PDF 的 A4 页面、分页、文字搜索和链接；Microsoft Word 16.0 打开原生导出的 DOCX 无修复提示；PyMuPDF 渲染检查

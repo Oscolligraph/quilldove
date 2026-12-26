@@ -16,6 +16,45 @@
   var els = {};
   var notesMd = null;
 
+  // Native error codes → their Chinese source copy. QI18n supplies English;
+  // keeping the code around lets a visible error re-render after a language switch.
+  var NATIVE_MESSAGE_SOURCES = {
+    release_not_found: '仓库还没有发布 Release，或仓库暂未公开。',
+    check_rate_limited: 'GitHub 接口暂时限制了请求，请稍后再试。',
+    check_http_error: '检查更新失败（HTTP {status}）。',
+    release_invalid_version: '最新 Release 没有可识别的版本号。',
+    release_missing_apk: '最新版本没有提供 APK 安装包，请稍后再试。',
+    release_insecure_url: '更新地址不是安全的 HTTPS 地址。',
+    release_package_too_large: '更新包体积异常，已停止下载。',
+    check_network: '无法连接 GitHub，请检查网络后重试。',
+    check_timeout: '连接超时，请检查网络后重试。',
+    check_failed: '检查更新失败，请检查网络后重试。',
+    download_not_ready: '请先检查更新。',
+    download_cache_dir: '无法创建更新缓存目录。',
+    download_bad_redirect: '下载失败：重定向异常。',
+    download_insecure_url: '下载地址必须使用 HTTPS。',
+    download_http_error: '下载失败（HTTP {status}）。',
+    download_package_too_large: '更新安装包体积异常，已取消下载。',
+    download_cancelled: '已取消更新下载。',
+    download_empty: '下载失败：安装包为空。',
+    download_incomplete: '下载不完整，请重试。',
+    download_cache_write: '无法写入更新缓存。',
+    download_save_failed: '无法保存更新安装包。',
+    download_network: '无法连接下载服务器，请检查网络后重试。',
+    download_timeout: '下载超时，请检查网络后重试。',
+    download_failed: '下载更新失败，请检查网络后重试。',
+    apk_signature_unreadable: '无法读取 APK 签名。',
+    apk_signature_count: 'APK 签名数量异常。',
+    apk_unparseable: '下载的安装包无法解析。',
+    apk_wrong_package: '下载的安装包不属于Quilldove。',
+    apk_not_newer: '下载的安装包版本没有高于当前版本。',
+    apk_signature_mismatch: '下载的安装包签名与当前应用不一致，已取消安装。',
+    install_not_ready: '还没有下载好更新安装包，请先下载。',
+    install_permission_required: '请允许Quilldove安装未知应用。授权后返回Quilldove，将自动继续安装。',
+    install_permission_settings_failed: '无法打开“安装未知应用”设置，请手动授权后重试。',
+    install_launch_failed: '无法启动系统安装器，请重试。'
+  };
+
   var state = {
     stage: 'idle',
     version: '',
@@ -34,6 +73,9 @@
     size: 0,
     versionCode: 0,
     message: '',
+    messageSource: '',
+    httpStatus: 0,
+    errorCode: '',
     errorAction: 'check',
     hasUpdate: false,
     cancelling: false,
@@ -57,6 +99,72 @@
 
   function nativeAvailable() {
     return !!(window.Android && typeof window.Android.checkForUpdates === 'function');
+  }
+
+  function hasOwn(object, key) {
+    return Object.prototype.hasOwnProperty.call(object, key);
+  }
+
+  function tr(source, vars) {
+    source = String(source == null ? '' : source);
+    var engine = window.QI18n;
+    if (engine && typeof engine.t === 'function') {
+      try { return engine.t(source, vars); } catch (err) { /* use the Chinese source below */ }
+    }
+    if (!vars) return source;
+    return source.replace(/\{([A-Za-z0-9_]+)\}/g, function (all, name) {
+      return hasOwn(vars, name) ? String(vars[name]) : all;
+    });
+  }
+
+  function locale() {
+    var engine = window.QI18n;
+    if (engine && typeof engine.locale === 'function') {
+      try { return engine.locale(); } catch (err) { /* fall back to Chinese */ }
+    }
+    return 'zh-CN';
+  }
+
+  function formatNumber(value) {
+    var number = Number(value) || 0;
+    if (window.Intl && typeof window.Intl.NumberFormat === 'function') {
+      try { return new window.Intl.NumberFormat(locale()).format(number); } catch (err) { /* use plain digits */ }
+    }
+    return String(number);
+  }
+
+  function formatReleaseDate(value) {
+    var raw = String(value || '');
+    if (!raw) return '';
+    var date = new Date(raw);
+    if (!isFinite(date.getTime())) return raw;
+    if (window.Intl && typeof window.Intl.DateTimeFormat === 'function') {
+      try {
+        return new window.Intl.DateTimeFormat(locale(), {
+          year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC'
+        }).format(date);
+      } catch (err) { /* use the ISO date below */ }
+    }
+    return raw.slice(0, 10);
+  }
+
+  function refreshMessage() {
+    state.message = state.messageSource ? tr(state.messageSource, { status: state.httpStatus }) : '';
+  }
+
+  function setMessage(source) {
+    state.messageSource = source ? String(source) : '';
+    state.httpStatus = 0;
+    refreshMessage();
+  }
+
+  function setNativeMessage(evt, fallbackSource) {
+    var code = evt && evt.code != null ? String(evt.code) : '';
+    var mapped = code && hasOwn(NATIVE_MESSAGE_SOURCES, code) ? NATIVE_MESSAGE_SOURCES[code] : '';
+    var raw = evt && typeof evt.message === 'string' ? evt.message : '';
+    state.messageSource = mapped || raw || String(fallbackSource || '');
+    state.httpStatus = Number(evt && evt.httpStatus) || 0;
+    refreshMessage();
   }
 
   function notice(text) {
@@ -143,12 +251,12 @@
       '    </header>',
       '    <div class="up-body">',
       '      <div class="up-version-line">',
-      '        <span class="up-version-pill" id="upCurrentVersion">当前 v2.0.0</span>',
+      '        <span class="up-version-pill" id="upCurrentVersion"></span>',
       '        <span class="up-repo" id="upRepo">Oscolligraph/quilldove</span>',
       '      </div>',
-      '      <p class="up-lead" id="upLead">从 GitHub Releases 获取官方版本。安装包会校验应用归属与签名，更新不会丢失本地文档和文件夹授权。</p>',
+      '      <p class="up-lead" id="upLead" style="overflow-wrap:anywhere">从 GitHub Releases 获取官方版本。安装包会校验应用归属与签名，更新不会丢失本地文档和文件夹授权。</p>',
       '      <section class="up-status-card" id="upStatusCard" aria-live="polite" aria-atomic="true">',
-      '        <h3 class="up-status-title" id="upStatusTitle"></h3>',
+      '        <h3 class="up-status-title" id="upStatusTitle" style="overflow-wrap:anywhere"></h3>',
       '        <p class="up-status-text" id="upStatusText"></p>',
       '        <div class="up-meta" id="upMeta" hidden></div>',
       '        <div class="up-progress" id="upProgress" role="progressbar" aria-label="更新下载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>',
@@ -158,8 +266,8 @@
       '      </section>',
       '      <div class="up-auto-row">',
       '        <div class="up-auto-copy">',
-      '          <div class="up-auto-title">启动时自动检查更新</div>',
-      '          <div class="up-auto-note">只访问 GitHub Releases 检查版本；不会上传任何阅读内容。</div>',
+      '          <div class="up-auto-title" style="overflow-wrap:anywhere">启动时自动检查更新</div>',
+      '          <div class="up-auto-note" style="overflow-wrap:anywhere">只访问 GitHub Releases 检查版本；不会上传任何阅读内容。</div>',
       '        </div>',
       '        <input class="up-switch" id="upAutoSwitch" type="checkbox" role="switch" aria-label="启动时自动检查更新">',
       '      </div>',
@@ -171,6 +279,9 @@
       '  </section>',
       '</div>'
     ].join('\n');
+    if (window.QI18n && typeof window.QI18n.bindTree === 'function') {
+      try { window.QI18n.bindTree(root); } catch (err) { /* static copy stays readable in Chinese */ }
+    }
     els = {
       overlay: document.getElementById('upOverlay'),
       sheet: document.getElementById('upSheet'),
@@ -211,7 +322,7 @@
           }
         } catch (err) {
           state.cancelling = false;
-          notice('暂时无法取消下载，请稍候重试。');
+          notice(tr('暂时无法取消下载，请稍候重试。'));
         }
         render();
       });
@@ -229,7 +340,7 @@
         if (api && typeof api.setAutoCheck === 'function') {
           try { api.setAutoCheck(enabled); } catch (err) { /* optional */ }
         }
-        notice(enabled ? '已开启启动时自动检查更新。' : '已关闭启动时自动检查更新。');
+        notice(tr(enabled ? '已开启启动时自动检查更新。' : '已关闭启动时自动检查更新。'));
       });
     }
     if (els.notes) {
@@ -243,7 +354,7 @@
         if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && !nativeAvailable()) {
           try { navigator.clipboard.writeText(href).catch(function () {}); } catch (err) { /* optional */ }
         }
-        notice('外部链接已复制，可到浏览器中打开。');
+        notice(tr('外部链接已复制，可到浏览器中打开。'));
       });
     }
     document.addEventListener('keydown', function (event) {
@@ -266,7 +377,7 @@
   }
 
   function bumpVersionDisplay() {
-    if (els.versionPill) els.versionPill.textContent = '当前 v' + (state.version || appVersion());
+    if (els.versionPill) els.versionPill.textContent = tr('当前 v{version}', { version: state.version || appVersion() });
     if (els.repo) els.repo.textContent = repoName();
   }
 
@@ -285,8 +396,8 @@
     if (badge) badge.hidden = !state.hasUpdate;
     var entry = document.getElementById('updateEntryBtn');
     if (entry) {
-      if (state.hasUpdate && state.latestVersion) entry.setAttribute('aria-label', '检查更新，发现新版本 v' + state.latestVersion);
-      else entry.setAttribute('aria-label', '检查更新');
+      if (state.hasUpdate && state.latestVersion) entry.setAttribute('aria-label', tr('检查更新，发现新版本 v{version}', { version: state.latestVersion }));
+      else entry.setAttribute('aria-label', tr('检查更新'));
     }
   }
 
@@ -309,11 +420,12 @@
     if (evt.version) state.version = String(evt.version);
     if (evt.repo) state.repo = String(evt.repo);
     var previous = state.stage;
+    if (stage !== 'error') state.errorCode = '';
 
     if (stage === 'checking') {
       state.stage = 'checking';
       state.userInitiated = !!evt.userInitiated;
-      state.message = '';
+      setMessage('');
       state.cancelling = false;
       state.progress = 0;
       state.downloaded = 0;
@@ -324,7 +436,7 @@
       state.userInitiated = !!evt.userInitiated;
       state.latestVersion = String(evt.latestVersion || '');
       state.hasUpdate = false;
-      state.message = '';
+      setMessage('');
       state.cancelling = false;
       state.progress = 0;
     } else if (stage === 'available') {
@@ -342,12 +454,12 @@
       state.total = 0;
       state.size = 0;
       state.versionCode = 0;
-      state.message = '';
+      setMessage('');
       state.cancelling = false;
       state.hasUpdate = true;
       if (!panelOpen && state.latestVersion && state.notifiedVersion !== state.latestVersion) {
         state.notifiedVersion = state.latestVersion;
-        notice('发现新版本 v' + state.latestVersion + '，可在“检查更新”中查看。');
+        notice(tr('发现新版本 v{version}，可在“检查更新”中查看。', { version: state.latestVersion }));
       }
     } else if (stage === 'downloading') {
       state.stage = 'downloading';
@@ -355,7 +467,7 @@
       state.downloaded = Math.max(0, Number(evt.downloaded) || 0);
       state.total = Math.max(0, Number(evt.total) || 0);
       state.cancelling = false;
-      state.message = '';
+      setMessage('');
     } else if (stage === 'downloaded') {
       state.stage = 'downloaded';
       state.latestVersion = String(evt.latestVersion || state.latestVersion);
@@ -364,39 +476,44 @@
       state.progress = 100;
       state.hasUpdate = true;
       state.cancelling = false;
-      state.message = '';
+      setMessage('');
       if (!panelOpen && state.latestVersion && state.downloadedToastVersion !== state.latestVersion) {
         state.downloadedToastVersion = state.latestVersion;
-        notice('更新已下载，可在“检查更新”中安装。');
+        notice(tr('更新已下载，可在“检查更新”中安装。'));
       }
     } else if (stage === 'installPermission') {
       state.stage = 'installPermission';
-      state.message = String(evt.message || '请允许Quilldove安装未知应用。授权后返回Quilldove，将自动继续安装。');
+      setNativeMessage(evt, '请允许Quilldove安装未知应用。授权后返回Quilldove，将自动继续安装。');
       state.cancelling = false;
     } else if (stage === 'installing') {
       state.stage = 'installing';
       state.latestVersion = String(evt.latestVersion || state.latestVersion);
-      state.message = '';
+      setMessage('');
       state.cancelling = false;
     } else if (stage === 'error') {
-      var message = String(evt.message || '发生未知错误，请稍后重试。');
-      var cancelled = previous === 'downloading' && /取消/.test(message);
+      // Cancellation follows stable fields, never localized message text.
+      // The third clause is only for already-shipped native builds that emit
+      // legacy text-only errors while a web-initiated cancellation is pending.
+      var cancelled = evt.cancelled === true || evt.code === 'download_cancelled' ||
+        (evt.cancelled === undefined && !evt.code && previous === 'downloading' && state.cancelling);
       if (cancelled) {
         state.stage = state.latestVersion ? 'available' : 'error';
         state.errorAction = state.latestVersion ? 'check' : 'check';
-        state.message = '';
+        state.errorCode = '';
+        setMessage('');
         state.progress = 0;
         state.downloaded = 0;
         state.total = 0;
         state.cancelling = false;
-        notice('已取消更新下载。');
+        notice(tr('已取消更新下载。'));
       } else {
         state.stage = 'error';
         state.errorAction = previous === 'downloading' ? 'download' : 'check';
-        state.message = message;
+        state.errorCode = evt.code != null ? String(evt.code) : '';
+        setNativeMessage(evt, '发生未知错误，请稍后重试。');
         state.cancelling = false;
         if (!state.errorAction || state.errorAction === 'check') state.hasUpdate = false;
-        if (evt.userInitiated !== false && !panelOpen) notice('更新失败：' + message);
+        if (evt.userInitiated !== false && !panelOpen) notice(tr('更新失败：{message}', { message: state.message }));
       }
     } else {
       return;
@@ -413,7 +530,8 @@
       state.stage = 'error';
       state.errorAction = 'check';
       state.userInitiated = true;
-      state.message = '更新功能需要在 Android 应用中使用。';
+      state.errorCode = '';
+      setMessage('更新功能需要在 Android 应用中使用。');
       render();
       return;
     }
@@ -422,7 +540,8 @@
     } catch (err) {
       state.stage = 'error';
       state.errorAction = 'check';
-      state.message = '无法启动更新检查，请重新打开Quilldove后再试。';
+      state.errorCode = '';
+      setMessage('无法启动更新检查，请重新打开Quilldove后再试。');
       render();
     }
   }
@@ -437,13 +556,14 @@
     state.downloaded = 0;
     state.total = state.assetSize || 0;
     state.cancelling = false;
-    state.message = '';
+    setMessage('');
     render();
     try {
       window.Android.downloadUpdate();
     } catch (err) {
       state.stage = state.latestVersion ? 'available' : 'error';
-      state.message = '无法开始下载更新，请稍后重试。';
+      state.errorCode = '';
+      setMessage('无法开始下载更新，请稍后重试。');
       if (state.stage === 'error') state.errorAction = 'download';
       render();
       notice(state.message);
@@ -457,7 +577,8 @@
     } catch (err) {
       state.stage = 'error';
       state.errorAction = 'download';
-      state.message = '无法打开系统安装器，请稍后重试。';
+      state.errorCode = '';
+      setMessage('无法打开系统安装器，请稍后重试。');
       render();
     }
   }
@@ -498,15 +619,16 @@
 
   function releaseMeta() {
     var parts = [];
-    if (state.latestVersion) parts.push('新版本 v' + state.latestVersion);
-    if (state.assetSize > 0) parts.push('安装包 ' + formatBytesSafe(state.assetSize));
-    else if (state.size > 0) parts.push('安装包 ' + formatBytesSafe(state.size));
-    if (state.publishedAt) parts.push(String(state.publishedAt).slice(0, 10));
+    if (state.latestVersion) parts.push(tr('新版本 v{version}', { version: state.latestVersion }));
+    if (state.assetSize > 0) parts.push(tr('安装包 {size}', { size: formatBytesSafe(state.assetSize) }));
+    else if (state.size > 0) parts.push(tr('安装包 {size}', { size: formatBytesSafe(state.size) }));
+    if (state.publishedAt) parts.push(formatReleaseDate(state.publishedAt));
     return parts;
   }
 
   function render() {
     if (!mounted) return;
+    refreshMessage();
     bumpVersionDisplay();
     syncAutoSwitch();
     var stage = state.stage;
@@ -525,32 +647,34 @@
     var cardClass = 'up-status-card';
 
     if (stage === 'idle') {
-      titleText = '保持最新，安心阅读。';
-      bodyText = '点击“检查更新”，从 GitHub Releases 获取Quilldove的最新版本。';
-      primaryText = '检查更新';
+      titleText = tr('保持最新，安心阅读。');
+      bodyText = tr('点击“检查更新”，从 GitHub Releases 获取Quilldove的最新版本。');
+      primaryText = tr('检查更新');
     } else if (stage === 'checking') {
-      titleText = '正在检查更新…';
-      bodyText = '正在连接 GitHub Releases…';
+      titleText = tr('正在检查更新…');
+      bodyText = tr('正在连接 GitHub Releases…');
       spinner = true;
       showPrimary = false;
     } else if (stage === 'none') {
-      titleText = '已是最新版本';
-      bodyText = '当前版本 v' + (state.version || appVersion()) + ' 已是最新，无需更新。';
-      primaryText = '再次检查';
+      titleText = tr('已是最新版本');
+      bodyText = tr('当前版本 v{version} 已是最新，无需更新。', { version: state.version || appVersion() });
+      primaryText = tr('再次检查');
     } else if (stage === 'available') {
       cardClass += ' is-available';
-      titleText = '发现新版本 v' + (state.latestVersion || '');
-      bodyText = '新版本已发布，可以下载官方安装包。下载完成后会校验应用归属与签名。';
-      primaryText = '下载更新';
+      titleText = tr('发现新版本 v{version}', { version: state.latestVersion || '' });
+      bodyText = tr('新版本已发布，可以下载官方安装包。下载完成后会校验应用归属与签名。');
+      primaryText = tr('下载更新');
       metaParts = releaseMeta();
       showNotes = !!state.notesHtml;
     } else if (stage === 'downloading') {
       cardClass += ' is-available';
-      titleText = '正在下载更新…';
+      titleText = tr('正在下载更新…');
       if (state.total > 0) {
-        bodyText = progress + '% · ' + formatBytesSafe(state.downloaded) + ' / ' + formatBytesSafe(state.total);
+        bodyText = formatNumber(progress) + '% · ' + formatBytesSafe(state.downloaded) + ' / ' + formatBytesSafe(state.total);
       } else {
-        bodyText = state.downloaded > 0 ? ('已下载 ' + formatBytesSafe(state.downloaded)) : '正在获取安装包…';
+        bodyText = state.downloaded > 0
+          ? tr('已下载 {size}', { size: formatBytesSafe(state.downloaded) })
+          : tr('正在获取安装包…');
       }
       showProgress = true;
       indeterminate = progress <= 0;
@@ -561,35 +685,35 @@
       showNotes = !!state.notesHtml;
     } else if (stage === 'downloaded') {
       cardClass += ' is-available';
-      titleText = '更新已准备就绪';
-      bodyText = 'v' + (state.latestVersion || '') + ' 已下载并通过签名校验，可以安装。';
+      titleText = tr('更新已准备就绪');
+      bodyText = tr('v{version} 已下载并通过签名校验，可以安装。', { version: state.latestVersion || '' });
       progress = 100;
       showProgress = true;
-      primaryText = '安装更新';
+      primaryText = tr('安装更新');
       metaParts = releaseMeta();
       showNotes = !!state.notesHtml;
     } else if (stage === 'installPermission') {
       cardClass += ' is-available';
-      titleText = '需要安装权限';
-      bodyText = state.message || '请允许Quilldove安装未知应用。授权后返回Quilldove，将自动继续安装。';
+      titleText = tr('需要安装权限');
+      bodyText = state.message || tr('请允许Quilldove安装未知应用。授权后返回Quilldove，将自动继续安装。');
       showPrimary = false;
       metaParts = releaseMeta();
     } else if (stage === 'installing') {
       cardClass += ' is-available';
-      titleText = '正在打开系统安装器…';
-      bodyText = '按系统提示确认安装。完成后重新打开Quilldove即可使用新版本。';
+      titleText = tr('正在打开系统安装器…');
+      bodyText = tr('按系统提示确认安装。完成后重新打开Quilldove即可使用新版本。');
       showPrimary = false;
     } else if (stage === 'error') {
       cardClass += ' is-error';
-      titleText = state.errorAction === 'download' ? '下载更新失败' : '检查更新失败';
-      bodyText = state.message || '请检查网络连接后重试。';
-      primaryText = state.errorAction === 'download' ? '重试下载' : '重新检查';
+      titleText = state.errorAction === 'download' ? tr('下载更新失败') : tr('检查更新失败');
+      bodyText = state.message || tr('请检查网络连接后重试。');
+      primaryText = state.errorAction === 'download' ? tr('重试下载') : tr('重新检查');
       metaParts = state.errorAction === 'download' ? releaseMeta() : [];
       showNotes = state.errorAction === 'download' && !!state.notesHtml;
     } else {
-      titleText = '保持最新，安心阅读。';
-      bodyText = '点击“检查更新”，从 GitHub Releases 获取Quilldove的最新版本。';
-      primaryText = '检查更新';
+      titleText = tr('保持最新，安心阅读。');
+      bodyText = tr('点击“检查更新”，从 GitHub Releases 获取Quilldove的最新版本。');
+      primaryText = tr('检查更新');
     }
 
     if (els.card) els.card.className = cardClass;
@@ -630,7 +754,7 @@
     setHidden(els.cancelBtn, !showCancel);
     if (els.cancelBtn) {
       els.cancelBtn.disabled = !!state.cancelling;
-      els.cancelBtn.textContent = state.cancelling ? '正在取消…' : '取消下载';
+      els.cancelBtn.textContent = state.cancelling ? tr('正在取消…') : tr('取消下载');
     }
     if (els.overlay) els.overlay.hidden = !panelOpen;
   }
@@ -696,6 +820,12 @@
     maybeScheduleAuto();
   }
 
+  function onLanguageChange() {
+    refreshMessage();
+    if (mounted) render();
+    updateBadge();
+  }
+
   function init() {
     if (initialized) return;
     initialized = true;
@@ -716,6 +846,7 @@
     close: closePanel,
     onNativeEvent: handleNativeEvent,
     onBootstrap: onBootstrap,
+    onLanguageChange: onLanguageChange,
     handleBack: handleBack,
     isOpen: function () { return panelOpen; },
     _test: {

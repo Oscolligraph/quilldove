@@ -84,6 +84,23 @@
 
   function $(id) { return document.getElementById(id); }
 
+  function T(source, vars) {
+    if (window.QI18n && typeof window.QI18n.t === 'function') return window.QI18n.t(source, vars);
+    if (!vars) return source;
+    return String(source).replace(/\{([A-Za-z0-9_]+)\}/g, function (all, name) {
+      return Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : all;
+    });
+  }
+
+  function localeTag() {
+    if (window.QI18n && typeof window.QI18n.getLanguage === 'function' && window.QI18n.getLanguage() === 'en') return 'en-US';
+    return 'zh-CN';
+  }
+
+  function syncPlaceholder() {
+    if (els.edWysiwyg) els.edWysiwyg.setAttribute('data-placeholder', T('开始书写你的 Markdown…'));
+  }
+
   function ui() { return window.__quilldove || {}; }
 
   function notify(message) {
@@ -213,14 +230,14 @@
   function renderMermaidCard(raw) {
     return '<div class="ed-card" contenteditable="false" data-rich-type="mermaid" data-rich-source="' +
       encodeSource(raw) + '"><div class="ed-card-head"><span class="ed-card-kicker">MERMAID</span>' +
-      '<button type="button" class="ed-card-action" data-ed-action="edit-source">编辑源码</button></div>' +
+      '<button type="button" class="ed-card-action" data-ed-action="edit-source">' + escapeHtml(T('编辑源码')) + '</button></div>' +
       '<pre class="ed-card-code">' + escapeHtml(raw) + '</pre></div>';
   }
 
   function renderHtmlAtom(raw, block) {
     if (block) {
       return '<div class="ed-atom ed-atom-blocked" contenteditable="false" data-rich-type="html" data-rich-source="' +
-        encodeSource(raw) + '">原始 HTML 片段（可在源码模式编辑）</div>';
+        encodeSource(raw) + '">' + escapeHtml(T('原始 HTML 片段（可在源码模式编辑）')) + '</div>';
     }
     return '<span class="ed-atom ed-atom-inline ed-atom-blocked" contenteditable="false" data-rich-type="html" data-rich-source="' +
       encodeSource(raw) + '">HTML</span>';
@@ -343,7 +360,7 @@
       } else {
         img.removeAttribute('src');
         img.classList.add('ed-img-missing');
-        img.setAttribute('title', '无法显示图片：' + raw);
+        img.setAttribute('title', T('无法显示图片：{name}', { name: raw }));
       }
     });
 
@@ -804,23 +821,23 @@
   }
 
   function displayName() {
-    if (!doc) return '未命名文档';
-    return doc.title || (doc.name ? String(doc.name).replace(/\.(md|markdown|mdown|mkd)$/i, '') : '未命名文档');
+    if (!doc) return T('未命名文档');
+    return doc.title || (doc.name ? String(doc.name).replace(/\.(md|markdown|mdown|mkd)$/i, '') : T('未命名文档'));
   }
 
   function updateChrome() {
     if (!els.overlay) return;
     els.edTitle.textContent = displayName();
     if (doc) {
-      if (doc.isNewDraft) els.edEyebrow.textContent = '新文档';
-      else if (doc.folderName) els.edEyebrow.textContent = '编辑 · ' + doc.folderName;
-      else els.edEyebrow.textContent = '编辑 · 本地文档';
+      if (doc.isNewDraft) els.edEyebrow.textContent = T('新文档');
+      else if (doc.folderName) els.edEyebrow.textContent = T('编辑 · {name}', { name: doc.folderName });
+      else els.edEyebrow.textContent = T('编辑 · 本地文档');
     }
     els.edDirtyDot.hidden = !dirty;
-    const saveLabel = saving ? (pendingKind === 'saveAs' ? '选择位置…' : '保存中…') : '保存';
+    const saveLabel = saving ? (pendingKind === 'saveAs' ? T('选择位置…') : T('保存中…')) : T('保存');
     els.edSaveBtn.textContent = saveLabel;
     els.edSaveBtn.disabled = saving || !editorOpen;
-    els.edSaveBtn.title = canSaveInPlace() ? '保存到当前文件 (Ctrl+S)' : '保存为 Markdown 文件 (Ctrl+S)';
+    els.edSaveBtn.title = canSaveInPlace() ? T('保存到当前文件 (Ctrl+S)') : T('保存为 Markdown 文件 (Ctrl+S)');
 
     els.edWysiwyg.setAttribute('contenteditable', saving ? 'false' : 'true');
     els.edSource.readOnly = saving;
@@ -856,13 +873,36 @@
       const value = normalizeText(els.edSource.value || '');
       text = value;
       const lines = value ? value.split('\n').length : 0;
-      els.edWordCount.textContent = value.length.toLocaleString('zh-CN') + ' 字符 · ' + lines + ' 行';
+      els.edWordCount.textContent = T('{chars} 字符 · {lines} 行', {
+        chars: value.length.toLocaleString(localeTag()), lines: lines, nChars: value.length, nLines: lines
+      });
     } else {
       text = (els.edWysiwyg.innerText || '').replace(/\s+$/g, '');
       const lines = text ? text.split(/\n+/).filter(function (line) { return line.trim(); }).length : 0;
-      els.edWordCount.textContent = text.length.toLocaleString('zh-CN') + ' 字符 · ' + lines + ' 行';
+      els.edWordCount.textContent = T('{chars} 字符 · {lines} 行', {
+        chars: text.length.toLocaleString(localeTag()), lines: lines, nChars: text.length, nLines: lines
+      });
     }
-    els.edStatusText.textContent = mode === 'source' ? 'Markdown 源码' : '所见即所得';
+    els.edStatusText.textContent = mode === 'source' ? T('Markdown 源码') : T('所见即所得');
+  }
+
+  function refreshLocalizedChrome() {
+    syncPlaceholder();
+    if (!editorOpen) return;
+    if (els.edWysiwyg) {
+      els.edWysiwyg.querySelectorAll('.ed-card-action[data-ed-action="edit-source"]').forEach(function (node) {
+        node.textContent = T('编辑源码');
+      });
+      els.edWysiwyg.querySelectorAll('img.ed-img-missing').forEach(function (img) {
+        img.setAttribute('title', T('无法显示图片：{name}', { name: img.getAttribute('data-ed-src') || '' }));
+      });
+      els.edWysiwyg.querySelectorAll('div.ed-atom[data-rich-type="html"]').forEach(function (node) {
+        node.textContent = T('原始 HTML 片段（可在源码模式编辑）');
+      });
+    }
+    updateChrome();
+    updateCounts();
+    updateToolbarState();
   }
 
   function markDirty() {
@@ -970,20 +1010,20 @@
   function openDiscardDialog() {
     showDialog({
       kind: 'discard',
-      title: '放弃未保存的更改？',
-      lead: '当前修改还没有保存，关闭编辑器后这些内容将会丢失。',
+      title: T('放弃未保存的更改？'),
+      lead: T('当前修改还没有保存，关闭编辑器后这些内容将会丢失。'),
       bodyHtml: '',
       actions: [
-        { label: '放弃更改', className: 'btn-danger', onClick: function () {
+        { label: T('放弃更改'), className: 'btn-danger', onClick: function () {
           closeDialog(); dirty = false; closeEditorInternal();
         } },
-        { label: '继续编辑', className: 'btn-primary', onClick: function () { closeDialog(); } }
+        { label: T('继续编辑'), className: 'btn-primary', onClick: function () { closeDialog(); } }
       ]
     });
   }
 
   function friendlyNameSuggested() {
-    if (!doc) return '未命名.md';
+    if (!doc) return T('未命名.md');
     let name = String(doc.name || '').trim();
     if (!name) name = displayName() + '.md';
     if (!/\.(md|markdown|mdown|mkd)$/i.test(name)) name += '.md';
@@ -996,41 +1036,42 @@
     if (!folders.length) {
       showDialog({
         kind: 'folder',
-        title: '保存到已打开文件夹',
-        lead: '还没有打开可写的文件夹。请先退出编辑器，在首页选择“打开文件夹”，然后就可以把文档直接保存到其中。',
+        title: T('保存到已打开文件夹'),
+        lead: T('还没有打开可写的文件夹。请先退出编辑器，在首页选择“打开文件夹”，然后就可以把文档直接保存到其中。'),
         bodyHtml: '',
-        actions: [{ label: '知道了', className: 'btn-primary', onClick: closeDialog }]
+        actions: [{ label: T('知道了'), className: 'btn-primary', onClick: closeDialog }]
       });
       return;
     }
-    const body = '<div class="ed-field"><label for="edFolderSelect">保存到</label><select id="edFolderSelect" class="ed-select">' +
+    const body = '<div class="ed-field"><label for="edFolderSelect">' + escapeHtml(T('保存到')) + '</label><select id="edFolderSelect" class="ed-select">' +
       folders.map(function (folder) {
-        return '<option value="' + escapeAttr(folder.id) + '">' + escapeHtml(folder.name || '未命名文件夹') +
-          ' · ' + escapeHtml(String(folder.count == null ? 0 : folder.count)) + ' 篇</option>';
+        return '<option value="' + escapeAttr(folder.id) + '">' + escapeHtml(T('{name} · {count} 篇', {
+          name: folder.name || T('未命名文件夹'), count: folder.count == null ? 0 : folder.count
+        })) + '</option>';
       }).join('') + '</select></div>' +
-      '<div class="ed-field"><label for="edFolderFileName">文件名</label><input id="edFolderFileName" class="ed-input" type="text" autocomplete="off" spellcheck="false" value="' +
+      '<div class="ed-field"><label for="edFolderFileName">' + escapeHtml(T('文件名')) + '</label><input id="edFolderFileName" class="ed-input" type="text" autocomplete="off" spellcheck="false" value="' +
       escapeAttr(friendlyNameSuggested()) + '"></div>' +
-      '<div class="ed-dialog-hint">文件会写入该文件夹的根目录，不会覆盖已有文件。</div>' +
+      '<div class="ed-dialog-hint">' + escapeHtml(T('文件会写入该文件夹的根目录，不会覆盖已有文件。')) + '</div>' +
       '<div class="ed-dialog-error" id="edDialogError" role="alert" hidden></div>';
     showDialog({
       kind: 'folder',
-      title: '保存到已打开文件夹',
-      lead: '文档将直接保存到已授权的文件夹，下次打开应用后仍可继续编辑。',
+      title: T('保存到已打开文件夹'),
+      lead: T('文档将直接保存到已授权的文件夹，下次打开应用后仍可继续编辑。'),
       bodyHtml: body,
       focusId: 'edFolderFileName',
       actions: [
-        { label: '取消', className: 'btn-secondary', onClick: closeDialog },
-        { label: '保存到此文件夹', className: 'btn-primary', onClick: function () {
+        { label: T('取消'), className: 'btn-secondary', onClick: closeDialog },
+        { label: T('保存到此文件夹'), className: 'btn-primary', onClick: function () {
           const folderSelect = dialogElement('edFolderSelect');
           const nameInput = dialogElement('edFolderFileName');
           const folderId = folderSelect ? folderSelect.value : '';
           let name = nameInput ? nameInput.value.trim() : '';
-          if (!folderId) { setDialogError('请选择一个文件夹。'); return; }
-          if (!name) { setDialogError('请输入文件名。'); return; }
+          if (!folderId) { setDialogError(T('请选择一个文件夹。')); return; }
+          if (!name) { setDialogError(T('请输入文件名。')); return; }
           if (/[\\/]/.test(name) || name.indexOf('..') !== -1 || /[\x00-\x1f]/.test(name)) {
-            setDialogError('文件名不能包含路径分隔符或 ..。'); return;
+            setDialogError(T('文件名不能包含路径分隔符或 ..。')); return;
           }
-          if (name.length > 120) { setDialogError('文件名过长，请控制在 120 个字符以内。'); return; }
+          if (name.length > 120) { setDialogError(T('文件名过长，请控制在 120 个字符以内。')); return; }
           if (!/\.(md|markdown|mdown|mkd)$/i.test(name)) name += '.md';
           const mdText = currentMarkdownForSave();
           closeDialog();
@@ -1054,45 +1095,45 @@
     const chosen = range ? range.toString().trim() : '';
     const existingUrl = anchor ? (anchor.getAttribute('href') || '') : '';
     const existingText = anchor ? (anchor.textContent || '') : chosen;
-    const body = '<div class="ed-field"><label for="edLinkUrl">链接地址</label><input id="edLinkUrl" class="ed-input" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com" value="' +
+    const body = '<div class="ed-field"><label for="edLinkUrl">' + escapeHtml(T('链接地址')) + '</label><input id="edLinkUrl" class="ed-input" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com" value="' +
       escapeAttr(existingUrl) + '"></div>' +
-      '<div class="ed-field"><label for="edLinkText">显示文字</label><input id="edLinkText" class="ed-input" type="text" autocomplete="off" value="' +
-      escapeAttr(existingText) + '" placeholder="留空则显示链接地址"></div>' +
-      '<div class="ed-dialog-hint">支持 http(s)、mailto 与相对路径，页面内锚点也可以使用。</div>' +
+      '<div class="ed-field"><label for="edLinkText">' + escapeHtml(T('显示文字')) + '</label><input id="edLinkText" class="ed-input" type="text" autocomplete="off" value="' +
+      escapeAttr(existingText) + '" placeholder="' + escapeAttr(T('留空则显示链接地址')) + '"></div>' +
+      '<div class="ed-dialog-hint">' + escapeHtml(T('支持 http(s)、mailto 与相对路径，页面内锚点也可以使用。')) + '</div>' +
       '<div class="ed-dialog-error" id="edDialogError" role="alert" hidden></div>';
     showDialog({
       kind: 'link',
-      title: anchor ? '编辑链接' : '插入链接',
-      lead: anchor ? '修改链接地址或显示文字。' : '在选区外插入一个新链接。',
+      title: anchor ? T('编辑链接') : T('插入链接'),
+      lead: anchor ? T('修改链接地址或显示文字。') : T('在选区外插入一个新链接。'),
       bodyHtml: body,
       focusId: 'edLinkUrl',
       linkAnchor: anchor,
       linkRange: range,
       actions: [
-        { label: '取消', className: 'btn-secondary', onClick: closeDialog },
-        { label: '确定', className: 'btn-primary', onClick: confirmLinkDialog }
+        { label: T('取消'), className: 'btn-secondary', onClick: closeDialog },
+        { label: T('确定'), className: 'btn-primary', onClick: confirmLinkDialog }
       ]
     });
   }
 
   function normalizeUrl(url) {
     let value = String(url || '').trim();
-    if (!value) return { error: '请输入链接地址。' };
-    if (/[\x00-\x1f\u007f]/.test(value)) return { error: '链接地址包含无法使用的控制字符。' };
+    if (!value) return { error: T('请输入链接地址。') };
+    if (/[\x00-\x1f\u007f]/.test(value)) return { error: T('链接地址包含无法使用的控制字符。') };
     const compact = value.replace(/[\s\u00a0]+/g, '').toLowerCase();
-    if (/^(javascript|data|vbscript|file):/.test(compact)) return { error: '不支持此链接协议，请使用 http(s)、mailto 或相对地址。' };
+    if (/^(javascript|data|vbscript|file):/.test(compact)) return { error: T('不支持此链接协议，请使用 http(s)、mailto 或相对地址。') };
     const schemeMatch = value.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
     if (schemeMatch) {
       const scheme = schemeMatch[1].toLowerCase();
       if (['http', 'https', 'mailto'].indexOf(scheme) === -1 && value.charAt(0) !== '#') {
-        if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) return { error: '无法识别这个链接地址。' };
+        if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) return { error: T('无法识别这个链接地址。') };
       }
       if (scheme === 'http' || scheme === 'https') {
         const host = value.slice(schemeMatch[0].length).replace(/^\/\//, '');
-        if (!host || /^\//.test(host) || /[\s]/.test(value)) return { error: '请输入有效的 http(s) 链接。' };
+        if (!host || /^\//.test(host) || /[\s]/.test(value)) return { error: T('请输入有效的 http(s) 链接。') };
       }
     } else if (/\s/.test(value)) {
-      return { error: '链接地址不能包含空格，请使用 %20 代替。' };
+      return { error: T('链接地址不能包含空格，请使用 %20 代替。') };
     }
     return { value: value };
   }
@@ -1154,25 +1195,25 @@
   function openTableDialog() {
     if (mode !== 'wysiwyg' || saving) return;
     captureRange();
-    const body = '<div class="ed-field"><label for="edTableRows">行数（含表头）</label><input id="edTableRows" class="ed-input" type="number" min="2" max="8" step="1" value="3"></div>' +
-      '<div class="ed-field"><label for="edTableCols">列数</label><input id="edTableCols" class="ed-input" type="number" min="2" max="8" step="1" value="3"></div>' +
-      '<div class="ed-dialog-hint">插入后可以直接点击单元格编辑；按 Tab 跳到下一格。</div>' +
+    const body = '<div class="ed-field"><label for="edTableRows">' + escapeHtml(T('行数（含表头）')) + '</label><input id="edTableRows" class="ed-input" type="number" min="2" max="8" step="1" value="3"></div>' +
+      '<div class="ed-field"><label for="edTableCols">' + escapeHtml(T('列数')) + '</label><input id="edTableCols" class="ed-input" type="number" min="2" max="8" step="1" value="3"></div>' +
+      '<div class="ed-dialog-hint">' + escapeHtml(T('插入后可以直接点击单元格编辑；按 Tab 跳到下一格。')) + '</div>' +
       '<div class="ed-dialog-error" id="edDialogError" role="alert" hidden></div>';
     showDialog({
       kind: 'table',
-      title: '插入表格',
-      lead: '选择表格大小，最多 8 行 8 列。',
+      title: T('插入表格'),
+      lead: T('选择表格大小，最多 8 行 8 列。'),
       bodyHtml: body,
       focusId: 'edTableRows',
       actions: [
-        { label: '取消', className: 'btn-secondary', onClick: closeDialog },
-        { label: '插入表格', className: 'btn-primary', onClick: function () {
+        { label: T('取消'), className: 'btn-secondary', onClick: closeDialog },
+        { label: T('插入表格'), className: 'btn-primary', onClick: function () {
           const rowInput = dialogElement('edTableRows');
           const colInput = dialogElement('edTableCols');
           let rows = parseInt(rowInput ? rowInput.value : '3', 10);
           let cols = parseInt(colInput ? colInput.value : '3', 10);
-          if (!Number.isFinite(rows) || rows < 2 || rows > 8) { setDialogError('行数请填 2 到 8 之间的整数。'); return; }
-          if (!Number.isFinite(cols) || cols < 2 || cols > 8) { setDialogError('列数请填 2 到 8 之间的整数。'); return; }
+          if (!Number.isFinite(rows) || rows < 2 || rows > 8) { setDialogError(T('行数请填 2 到 8 之间的整数。')); return; }
+          if (!Number.isFinite(cols) || cols < 2 || cols > 8) { setDialogError(T('列数请填 2 到 8 之间的整数。')); return; }
           closeDialog();
           insertTable(rows, cols);
         } }
@@ -1184,11 +1225,11 @@
     if (!editorOpen || mode !== 'wysiwyg') return;
     restoreSelection(true);
     let html = '<table data-ed-new="1"><thead><tr>';
-    for (let c = 0; c < cols; c++) html += '<th>标题</th>';
+    for (let c = 0; c < cols; c++) html += '<th>' + escapeHtml(T('标题')) + '</th>';
     html += '</tr></thead><tbody>';
     for (let r = 1; r < rows; r++) {
       html += '<tr>';
-      for (let c = 0; c < cols; c++) html += '<td>内容</td>';
+      for (let c = 0; c < cols; c++) html += '<td>' + escapeHtml(T('内容')) + '</td>';
       html += '</tr>';
     }
     html += '</tbody></table><p><br></p>';
@@ -1213,7 +1254,7 @@
       els.edWysiwyg.insertAdjacentHTML('beforeend', html);
       table = els.edWysiwyg.querySelector('table[data-ed-new]');
     }
-    if (!table) { notify('未能插入表格，请重试。'); return; }
+    if (!table) { notify(T('未能插入表格，请重试。')); return; }
     table.removeAttribute('data-ed-new');
     const firstCell = table.querySelector('th, td');
     if (firstCell) {
@@ -1362,7 +1403,7 @@
   function insertTaskList() {
     if (!editorOpen || saving || mode !== 'wysiwyg') return;
     restoreSelection(true);
-    const html = '<ul><li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" contenteditable="false" tabindex="-1">待办事项</li></ul>';
+    const html = '<ul><li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" contenteditable="false" tabindex="-1">' + escapeHtml(T('待办事项')) + '</li></ul>';
     const sel = window.getSelection();
     if (sel && sel.rangeCount) {
       const range = sel.getRangeAt(0);
@@ -1450,7 +1491,7 @@
     catch (err) {
       saving = false; pendingKind = '';
       updateChrome();
-      showError('无法启动保存：' + (err && err.message ? err.message : '未知错误'));
+      showError(T('无法启动保存：{error}', { error: err && err.message ? err.message : T('未知错误') }));
     }
   }
 
@@ -1468,7 +1509,7 @@
       a.click();
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-      notify('已生成 Markdown 文件。');
+      notify(T('已生成 Markdown 文件。'));
       return;
     }
     saving = true;
@@ -1479,7 +1520,7 @@
     catch (err) {
       saving = false; pendingKind = '';
       updateChrome();
-      showError('无法打开保存位置选择器：' + (err && err.message ? err.message : '未知错误'));
+      showError(T('无法打开保存位置选择器：{error}', { error: err && err.message ? err.message : T('未知错误') }));
     }
   }
 
@@ -1492,7 +1533,7 @@
     catch (err) {
       saving = false; pendingKind = '';
       updateChrome();
-      showError('无法保存到文件夹：' + (err && err.message ? err.message : '未知错误'));
+      showError(T('无法保存到文件夹：{error}', { error: err && err.message ? err.message : T('未知错误') }));
     }
   }
 
@@ -1506,7 +1547,7 @@
 
   function requestClose() {
     if (!editorOpen) return;
-    if (saving) { notify('正在保存，请稍候…'); return; }
+    if (saving) { notify(T('正在保存，请稍候…')); return; }
     closeMenu();
     if (dirty) openDiscardDialog();
     else closeEditorInternal();
@@ -1535,8 +1576,8 @@
     closeMenu();
     clearError();
     doc = Object.assign({
-      title: '未命名文档', name: '未命名.md', markdown: '', folderId: null, folderName: '', relativePath: null,
-      pathLabel: '草稿', source: 'file', key: null, uriString: '', fragment: '', size: 0, modified: 0,
+      title: T('未命名文档'), name: T('未命名.md'), markdown: '', folderId: null, folderName: '', relativePath: null,
+      pathLabel: T('草稿'), source: 'file', key: null, uriString: '', fragment: '', size: 0, modified: 0,
       writable: false, isNewDraft: false
     }, nextDoc || {});
     doc.markdown = normalizeText(doc.markdown || '');
@@ -1552,6 +1593,7 @@
     els.edSource.value = '';
     els.edWysiwyg.hidden = false;
     els.edFormatbar.hidden = false;
+    syncPlaceholder();
     renderEditableFromMarkdown(doc.markdown);
     els.edWysiwyg.scrollTop = 0;
     updateChrome();
@@ -1577,17 +1619,17 @@
     prepareHost();
     draftCount += 1;
     const suffix = draftCount > 1 ? ' ' + draftCount : '';
-    const title = '未命名文档' + suffix;
+    const title = T('未命名文档') + suffix;
     openEditorWith({
       title: title, name: title + '.md', markdown: '', folderId: null, folderName: '', relativePath: null,
-      pathLabel: '草稿', source: 'file', key: null, writable: false, isNewDraft: true, modified: Date.now()
+      pathLabel: T('草稿'), source: 'file', key: null, writable: false, isNewDraft: true, modified: Date.now()
     });
   }
 
   function openCurrent() {
     if (editorOpen) return;
     const current = ui().state && ui().state.currentDoc;
-    if (!current) { notify('当前没有可编辑的文档。'); return; }
+    if (!current) { notify(T('当前没有可编辑的文档。')); return; }
     prepareHost();
     const clone = Object.assign({}, current);
     clone.markdown = normalizeText(clone.markdown || '');
@@ -1711,7 +1753,7 @@
       dirty = false;
       closeEditorInternal();
       if (ui().applySavedDocument) ui().applySavedDocument(newDoc, true);
-      notify('已保存为新文档。');
+      notify(T('已保存为新文档。'));
       return;
     }
     if (evt.type === 'pickerCancelled') {
@@ -1719,7 +1761,7 @@
       if (saving && (pendingKind === 'saveAs' || pendingKind === 'folder')) {
         saving = false; pendingKind = '';
         updateChrome();
-        notify('已取消保存。');
+        notify(T('已取消保存。'));
       }
       return;
     }
@@ -1739,7 +1781,7 @@
         dirty = false;
         closeEditorInternal();
         if (ui().applySavedDocument) ui().applySavedDocument(newDoc, isNew);
-        notify(isNew ? '已保存为新文档。' : '已保存。');
+        notify(isNew ? T('已保存为新文档。') : T('已保存。'));
         return;
       }
       const wasCancelled = !!evt.cancelled;
@@ -1747,8 +1789,8 @@
       saving = false;
       pendingKind = '';
       updateChrome();
-      if (wasCancelled) notify('已取消保存。');
-      else showError((kindFailed === 'folder' ? '保存到文件夹失败：' : '保存失败：') + (evt.message || '未知错误'));
+      if (wasCancelled) notify(T('已取消保存。'));
+      else showError(T(kindFailed === 'folder' ? '保存到文件夹失败：{error}' : '保存失败：{error}', { error: evt.message || T('未知错误') }));
     }
   }
 
@@ -1879,6 +1921,7 @@
     const root = $('editorRoot');
     if (!root) return;
     root.innerHTML = EDITOR_OVERLAY_HTML;
+    if (window.QI18n && typeof window.QI18n.bindTree === 'function') window.QI18n.bindTree(root);
     els = {
       overlay: $('editorOverlay'), closeBtn: $('edClose'), title: $('edTitle'), eyebrow: $('edEyebrow'),
       dirtyDot: $('edDirtyDot'), edMoreBtn: $('edMoreBtn'), menu: $('edMenu'), saveBtn: $('edSaveBtn'),
@@ -1894,6 +1937,7 @@
     els.edSaveBtn = els.saveBtn;
     els.edStatusText = els.statusText;
     els.edWordCount = els.wordCount;
+    syncPlaceholder();
     initMarkdownEngine();
     bindEvents();
     initialized = true;
@@ -1905,6 +1949,7 @@
     onNativeEvent: onNativeEvent,
     handleBack: handleBack,
     isOpen: function () { return editorOpen; },
+    onLanguageChange: function () { refreshLocalizedChrome(); },
     _test: {
       serializeRich: function () { return doc ? serializeRichDocument() : ''; },
       serializeSource: serializeRichDocument,

@@ -1,6 +1,6 @@
 # 架构说明
 
-Quilldove 2.3.0 是一个 **Android 原生外壳 + 完全本地加载的 Web UI**。它没有服务端，也没有运行时下载网页资源的逻辑；所有渲染库、字体、脚本都在 APK 内。
+Quilldove 2.3.1 是一个 **Android 原生外壳 + 完全本地加载的 Web UI**。它没有服务端，也没有运行时下载网页资源的逻辑；所有渲染库、字体、脚本都在 APK 内。
 
 ```
 app/src/main/
@@ -8,6 +8,8 @@ app/src/main/
 ├── java/io/github/oscolligraph/quilldove/
 │   ├── MainActivity.java        Activity、WebView、JS Bridge、文件选择器、Intent、系统栏
 │   ├── AppStore.java            SAF 访问、书架扫描、读写、设置与最近记录
+│   ├── AppText.java             原生界面中英词典与格式化（Toast、通知、对话框、提示）
+│   ├── DocumentExportText.java  Word / PDF 导出页中英占位说明、文件名与状态文案
 │   ├── UpdateManager.java       GitHub Releases 检查、下载、校验、安装 Intent
 │   ├── ExportManager.java       独立导出 WebView、安全分页、切片取像素、流式 PNG、相册保存（Android 8/9 回退 SAF）与生命周期
 │   ├── DocumentExportManager.java  独立文档导出 WebView、Word 构建回传、PDF 打印、MediaStore 保存与生命周期
@@ -37,7 +39,8 @@ app/src/main/
     ├── js/editor.js             自研 contenteditable 富文本 ↔ Markdown 编辑器
     ├── js/updater.js            更新面板状态机
     ├── js/export.js             导出页：排版、等字体 / 图表、预检、缩放与切片取景
-    └── js/export-ui.js          阅读页导出面板：PNG / Word / PDF 格式选择、预检确认、进度与结果提示
+    ├── js/export-ui.js          阅读页导出面板：PNG / Word / PDF 格式选择、预检确认、进度与结果提示
+    └── js/i18n.js、i18n-*.js    中英界面文案运行时与各模块英语词典（默认中文原文作键）
 ```
 
 ## 1. 原生层
@@ -82,7 +85,7 @@ app/src/main/
 - `Folder` 保存 `uri`（tree URI）、可读写标记、显示名、ID 等；`scanFolder()` 用 `DocumentsContract` 递归查询（限制见下），结果临时缓存；打开文件夹时返回 `DocumentEntry[]` 给 JS。
 - 文档解码 `decodeText()`：处理 UTF-8 / UTF-8 BOM、UTF-16 LE/BE BOM、GB18030 回退；解析大小与 MIME 校验，超过 `MAX_DOC_BYTES` 拒绝。
 - 文本与图片读取：`buildLibraryDocument()`、`readLibraryDocument()`、`loadTreeAssetData()`（返回 `data:image/...;base64,...` 给 WebView，避免 WebView 直接读任意 file URI）。
-- 设置 `getSettings()/saveSettings()`：主题 `light|dark|system`、强调色十六进制（校验/规范化）、字号 14–24、字体族 `serif|sans`，并保存 `autoCheck`。
+- 设置 `getSettings()/saveSettings()`：主题 `light|dark|system`、界面语言 `zh-CN|en`（兼容大小写与 `en-US` 等标签，缺失或未知值回落 `zh-CN`）、强调色十六进制（校验/规范化）、字号 14–24、字体族 `serif|sans`，并保存 `autoCheck`。
 - 最近记录 `recordRecentLocked()`：同一 key 去重、置顶，最多 20 条，保存元数据（不是文书副本）。
 - `bootstrap()` 返回版本、设置、自动检查开关、文件夹列表与最近记录；给 JS 的初始数据全部来自这里。
 
@@ -107,7 +110,7 @@ app/src/main/
   1. `packageName` 等于 `io.github.oscolligraph.quilldove`；
   2. 归档 `versionCode` 大于当前安装版本；
   3. 唯一签名证书的 SHA-256 等于当前应用签名证书。
-  校验失败不进入安装态并给出中文错误原因。
+  校验失败不进入安装态，并按当前界面语言给出错误原因。
 - 安装：先检查 `canRequestPackageInstalls()`（Unknown sources）；没有权限时发 `installPermission` 并跳系统授权页，返回应用后自动继续。通过自定义只读 `UpdateFileProvider`（`content://io.github.oscolligraph.quilldove.updates/...`）授予临时读权限，用 `ACTION_VIEW` 交给系统安装器；不暴露任意路径，provider 只指向缓存中的那一个 APK 文件。
 - 状态只在当前应用进程内有意义；下载完成但尚未安装时若进程被杀，下次检查会重新进行。
 
@@ -125,6 +128,10 @@ app/src/main/
 - **搜索 / 目录**：DOM 文本节点包裹 `<mark class="md-search-hit">` 并滚动；目录从标题元素生成，滚动高亮当前条目。
 - **桥接事件**：`window.__bridge.receive(json)` 处理 `document`、`error`、`folder`、`folderPicked`、`editDocument`、`saveResult`、`pickerCancelled`、`update`、`exportResult`；另兼容直接带 settings/folders/recents 的 bootstrap 对象。`exportResult` 转给 `window.QuilldoveExportUI.onNativeEvent()`。
 - **页面启动**：`DOMContentLoaded → Android.onPageReady()`（触发冷启动 Intent / 启动时自动检查更新）。在普通浏览器中没有原生 `Android` 对象，页面不会连接原生能力；自动测试由 `tests/smoke.mjs` 在页面加载前注入一个模拟的 `window.Android` 桥接。
+- **本地化**：`window.QI18n`（`i18n.js`）是无依赖的运行时，默认 `zh-CN`，英语词条由 `i18n-app.js`、`i18n-editor.js`、`i18n-updater.js`、`i18n-export-ui.js`、`i18n-export-render.js`、`i18n-doc-export.js` 以中文原文为键注册；缺词时回退原文。
+  启动时用已保存语言 `QI18n.init()`，静态文案与无障碍属性用 `bindTree()` / `setLanguage()` 更新，动态文案在渲染时用 `QI18n.t()` / 格式化函数取当前语言。
+  标记了 `data-i18n-skip`、可编辑区域、阅读正文、编辑器、导出正文的节点不参与翻译；中文原文不翻译文档标题、用户输入与文件名。
+  阅读设置切换语言后只刷新界面文案，不重建当前阅读内容，因此搜索标记、目录高亮与滚动位置保留。原生侧 `AppStore.getLanguage()` 每次读取已规范化设置，`AppText` / `DocumentExportText` 按调用时语言返回 Toast、通知、对话框、进度与导出占位，不缓存旧语言。
 
 ### 2.2 `editor.js`
 
@@ -158,9 +165,9 @@ app/src/main/
 
 | 方法 | 说明 |
 | --- | --- |
-| `getBootstrap(): String` | JSON：version、theme/settings、autoCheck、repo、folders、recents |
+| `getBootstrap(): String` | JSON：version、theme/settings（含 language）、autoCheck、repo、folders、recents |
 | `onPageReady()` | 页面初始化完毕，原生开始处理冷启动 Intent / 自动检查 |
-| `saveSettings(json)` | 保存主题、自定义色、字号、字体（原生校验/规范化） |
+| `saveSettings(json)` | 保存主题、界面语言、自定义色、字号、字体（原生校验/规范化） |
 | `setSystemBars(mode, bg)` | 更新状态栏/导航栏外观 |
 | `pickFile()` / `pickFolder(matchName)` | 启动选择文档 / 文件夹；结果异步通过 `folder` / `folderPicked` / `document` / `error` 发送 |
 | `pickCreateFile(markdown)` | 新建草稿首次保存：启动系统保存对话框，用户确认后写入并发送 `editDocument(isNew=true)` |
@@ -177,6 +184,7 @@ app/src/main/
 | `startExport(payloadJson)` | 以当前文档快照启动一次长图导出；通过原生 `exportResult` 事件通知完成、取消或失败（详见 2.5） |
 | `startDocumentExport(payloadJson)` | 以文档快照启动一次 Word / PDF 导出；通过原生 `exportResult` 事件通知完成、取消或失败（详见 2.6） |
 | `getSystemTheme(): String` | 返回原生 `Configuration.uiMode` 当前值 `"dark"` / `"light"`，供「跟随系统」初始化与校正 |
+| `getLanguage(): String` | 返回当前规范化的界面语言 `"zh-CN"` / `"en"`，供启动早期读取与原生文案同步 |
 
 Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentData` 含 `title/name/markdown/folderId/folderName/relativePath/pathLabel/source/key/uriString/fragment/size/modified/writable`。
 
@@ -185,12 +193,12 @@ Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentD
 导出不是截屏，而是为最终 PNG 重新排版。流程横跨 `export-ui.js`、`ExportManager.java`、`export.js` 与 `PngStreamEncoder.java`：
 
 1. **面板与快照**：阅读页更多菜单 → `export-ui.js` 打开底部弹层（宽屏居中），默认「纸白高清」，也可「沿用当前外观」。
-   点击生成时整理 `{title, markdown, style, effectiveTheme, tokens, settings, allowMermaidFallback}`；在线图片、读取失败的本地图片、
+   点击生成时整理 `{title, markdown, style, effectiveTheme, tokens, settings, language, allowMermaidFallback}`；在线图片、读取失败的本地图片、
    失败的 Mermaid 先用预检清单警告，用户确认后才在快照中允许占位 / 源码回退。面板通过 `Android.startExport()` 交给原生，
    期间禁用重复提交，可取消；结果回到 `exportResult` 更新成功张数 / 宽高 / 合计大小或错误提示。Android 10+ 按钮为
    「生成并存入相册」，无需再选择保存位置；面板说明超长会自动分为多张。
-2. **隔离排版**：`ExportManager` 在主界面根容器上叠加新的本地 `WebView`（同时隐藏原阅读页绘制、挡住其操作），只放行本地导出资产与受控的
-   data/blob/about 请求，导航全部拦截，不继承用户阅读 DOM。`export.html/css/export.js` 用共享 `render-core.js` 重新生成正文，
+2. **隔离排版**：`ExportManager` 在主界面根容器上叠加新的本地 `WebView`（同时隐藏原阅读页绘制、挡住其操作），用 `?lang=` 查询参数加载指定语言的
+   `export.html`，只放行本地导出资产与受控的 data/blob/about 请求，导航全部拦截，不继承用户阅读 DOM。`export.html/css/export.js` 用共享 `render-core.js` 重新生成正文，
    等字体、本地图片、KaTeX/Mermaid 完成；`allowMermaidFallback=false` 时任何图表渲染失败都中止，确认后才显示源码。
    导出前用 `markLongInlineCode()` 把版心内放不下的行内代码节点包成普通换行的连续圆角底纹（保留色彩、圆角、字体与字号，不缩小），
    随后审计横向溢出、未完成图表与空文档；溢出或失败通过桥接报错，不产生图片。
@@ -216,10 +224,11 @@ Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentD
 文档导出复用隔离导出页模式，使用 `doc-export.html`、`doc-export.js`、`docx-writer.js`、`math-omml.js` 与 `DocumentExportManager.java`：
 
 1. **面板与快照**：`export-ui.js` 在「导出文档」面板中提供「长图 PNG / Word / PDF」三选一（默认 PNG）；`buildPayload()`
-   按格式生成 `{format:"word"|"pdf", title, markdown, folderId, relativePath, tokens, settings, allowMermaidFallback, …}`，
+   按格式生成 `{format:"word"|"pdf", title, markdown, folderId, relativePath, tokens, settings, language, allowMermaidFallback, …}`，
    通过 `Android.startDocumentExport()` 交给原生。图片占位、公式降级等会先进入预检提示。
 2. **隔离排版**：`DocumentExportManager` 在主界面之上叠加隐藏的 `AndroidDocExport` 桥接 WebView（只放行
-   `file:///android_asset/www/` 导出资产与受控 data 资源），加载 `doc-export.html` 并拉取 `getPayload()`。JS 使用共享
+   `file:///android_asset/www/` 导出资产与受控 data 资源），加载带 `?lang=` 的 `doc-export.html` 并拉取 `getPayload()`。
+   会话语言从导出载荷快照读取，后续原生进度 / 成功 / 失败提示与页面占位沿用该次快照；JS 使用共享
    `render-core` 渲染正文；Word 目标把 Mermaid 渲染为 PNG 图片，公式的 KaTeX MathML 交给
    `QuilldoveMathOmml.mathmlToOmmlString()` 转为 OMML（不支持/失败时保留 TeX 文本并计入预检）；PDF 目标直接使用
    打印页 CSS `@page` 定义的 A4 版式。
@@ -256,10 +265,11 @@ Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentD
 - `AndroidManifest.xml`：`minSdkVersion 26`、`targetSdkVersion 34`、`versionCode` / `versionName` 由构建参数注入（脚本根据 `VERSION` 计算）；包名 `io.github.oscolligraph.quilldove`；权限为 `INTERNET`、`ACCESS_NETWORK_STATE`（仅更新检查/下载）与 `REQUEST_INSTALL_PACKAGES`（安装应用内更新）；`usesCleartextTraffic="false"`、`allowBackup="false"`；`UpdateFileProvider` 用 `android:exported="false"`、`grantUriPermissions="true"`；主 Activity `exported=true`、`launchMode="singleTask"`，带 `VIEW`（content markdown 等）和 `SEND`（text/plain）intent-filter。
 - 资源：自适应图标 `mipmap-anydpi-v26` 与 `mipmap-anydpi-v33`（monochrome），manifest 中 `android:icon`/`roundIcon`；明暗主题资源仅用于启动窗口背景。
 - 测试：`tests/smoke.mjs` 用 Node + Playwright-Core 驱动系统 Edge/Chrome，本地静态 HTTP 服务器加载仓库内 `app/src/main/assets/www`，注入模拟的 `window.Android` 与 `window.__bridge.receive`，共 **29 项**，覆盖首页 / 更新状态机 / 阅读 / 编辑 / 保存 / 主题 / 移动端布局，以及长图导出的短文档高度、预检、超限、长行内代码自动换行与样式保持、43 节文档安全自动分页、超页数拒绝和相册结果状态。
+  `tests/i18n-smoke.mjs` 另有 **8 组**中英双语检查，覆盖默认中文、即时切换与设置持久化、重载继承、切换时保留搜索 / 目录 / 滚动位置、用户内容不译、编辑器与导出面板英文文案、隐藏导出页与文档导出页的语言快照。`npm test` 会依次运行两者。
   2.3 的 Word / PDF 导出与主题联动由仓库外验收脚本覆盖：浏览器内 DOCX 结构 / OMML / 样式检查、PDF 的 A4 / 分页 / 搜索 / 链接检查、
   Microsoft Word 16.0 打开无修复提示、PyMuPDF 渲染、Android 15 手机模拟器端到端导出与生命周期测试（详见 CHANGELOG 与验收记录）。
 
-## 4. 已知边界（2.3.0）
+## 4. 已知边界（2.3.1）
 
 - 无云同步、无直接调用系统分享的入口。PNG 长图单张最高 1080 × 30000 px；Android 10+ 超长按安全内容边界自动分成最多
   20 张并存入相册 `Pictures/Quilldove`；单个不可分割块超过 30000 px 或超过 20 张会拒绝并说明原因。Android 8/9 只能通过保存位置
@@ -272,6 +282,8 @@ Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentD
   只做了源码与构建检查，未做旧系统真机运行验证。
 - 跟随系统的修复以原生 `Configuration.uiMode` 为唯一来源，已在 Android 15 模拟器验证冷启动、系统深浅切换、后台恢复与手动模式隔离；
   未连接真实小米 / MIUI 手机，真机效果需确认。
+- 界面语言只支持简体中文与英文，首次默认简体中文且不自动跟随系统语言；可在阅读设置手动切换。系统文件选择器、安装授权页、
+  平台异常等 Android 提供的文字不由此功能翻译；用户文档标题、正文、输入、文件名与文件夹名刻意保持原文，导出内容不会翻译。
 - 长图导出完全离线：在线图片显示占位；单个文件模式没有同目录授权，相对路径本地图片也会显示占位；读取失败的图片与失败的 Mermaid
   在用户确认后按阅读页的占位 / 源码导出。超宽图表或公式、溢出、找不到安全分页点会拒绝导出，不会偷偷缩字或裁切；动图只取静止一帧。
 - 导出清晰度针对 Quilldove 自己排出的文字（默认 1080 px 宽、正文 38 px）；原始本地图片中已有的模糊、被压缩或巨大缩小图内文字，匿名 PNG 内嵌的

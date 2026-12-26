@@ -15,6 +15,20 @@
 
   if (!global) return;
 
+  /* Application-generated copy (placeholders, warnings, build errors) only.
+   * User content is never passed here.  The shared dictionary is read at call
+   * time, so the language snapshot of the current export applies to every
+   * generated run and warning.  Without the shared i18n layer the Chinese
+   * source text is returned with its {placeholders} substituted. */
+  function i18nText(source, vars) {
+    var i18n = global.QI18n;
+    if (i18n && typeof i18n.t === 'function') return i18n.t(source, vars);
+    if (!vars) return source;
+    return String(source).replace(/\{([A-Za-z0-9_]+)\}/g, function (all, name) {
+      return Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : all;
+    });
+  }
+
   /* ================================================================== *
    * 1. Namespaces, constants
    * ================================================================== */
@@ -602,7 +616,7 @@
       var src = (img.getAttribute('src') || '').trim();
       if (!src) {
         state.imageInfo.set(img, { kind: 'placeholder' });
-        addWarning(state, '有图片缺少地址，已输出“[图片无法显示]”占位文本');
+        addWarning(state, i18nText('有图片缺少地址，已输出“{placeholder}”占位文本', { placeholder: i18nText('[图片无法显示]') }));
         return;
       }
       if (state.mediaBySrc.has(src)) {
@@ -665,7 +679,7 @@
       state.imageInfo.set(img, media);
       state.mediaBySrc.set(src, media);
     } catch (err) {
-      addWarning(state, '有图片无法读取或解码，已输出“[图片无法显示]”占位文本');
+      addWarning(state, i18nText('有图片无法读取或解码，已输出“{placeholder}”占位文本', { placeholder: i18nText('[图片无法显示]') }));
       state.imageInfo.set(img, { kind: 'placeholder' });
     }
   }
@@ -858,7 +872,7 @@
     st.stats.mathFallback++;
     var tex = r.tex || '';
     if (tex) b.rawText('$' + tex + '$', fmt);
-    else b.rawText('[公式]', fmt);
+    else b.rawText(i18nText('[公式]'), fmt);
   }
 
   function placeholderStyle(fmt) {
@@ -879,7 +893,7 @@
     var info = st.imageInfo.get(el);
     if (!info || info.kind === 'placeholder' || !info.rId) {
       st.stats.placeholders++;
-      b.rawText('[图片无法显示]', placeholderStyle(fmt));
+      b.rawText(i18nText('[图片无法显示]'), placeholderStyle(fmt));
       return;
     }
     var alt = el.getAttribute('alt') || '';
@@ -993,7 +1007,7 @@
 
     if (cls && cls.contains('image-missing')) {
       ctx.state.stats.placeholders++;
-      b.rawText('[图片无法显示]', placeholderStyle(fmt));
+      b.rawText(i18nText('[图片无法显示]'), placeholderStyle(fmt));
       return;
     }
 
@@ -1271,7 +1285,7 @@
     st.stats.placeholders++;
     var b = new InlineBuilder(ctx);
     var pstyle = { i: true, color: '808080' };
-    b.rawText('[图片无法显示]', pstyle);
+    b.rawText(i18nText('[图片无法显示]'), pstyle);
     emitP(b.out(), { align: 'center', spacing: { before: 120, after: 120 } }, ctx);
   }
 
@@ -1292,7 +1306,7 @@
     st.stats.mathFallback++;
     var tex = r.tex || '';
     var b = new InlineBuilder(ctx);
-    b.rawText(tex ? '$$' + tex + '$$' : '[公式]', {});
+    b.rawText(tex ? '$$' + tex + '$$' : i18nText('[公式]'), {});
     emitP(b.out(), { align: 'center', spacing: { before: 120, after: 120, line: 360 } }, ctx);
   }
 
@@ -1904,7 +1918,7 @@
 
   async function build(article, options) {
     options = options || {};
-    if (!article || article.nodeType !== 1) throw new Error('QuilldoveDocx.build: 需要传入文章容器元素');
+    if (!article || article.nodeType !== 1) throw new Error(i18nText('QuilldoveDocx.build: 需要传入文章容器元素'));
     var title = options.title == null ? '' : String(options.title).replace(/\s+/g, ' ').trim();
     var date = nowDate(options.date);
 
@@ -1938,10 +1952,10 @@
     walkFlowNodes(article.childNodes, ctx);
 
     if (state.stats.mathFallback > 0) {
-      addWarning(state, '公式降级：共 ' + state.stats.mathFallback + ' 处公式未能转换为 Word 公式，已按 TeX 文本输出');
+      addWarning(state, i18nText('公式降级：共 {count} 处公式未能转换为 Word 公式，已按 TeX 文本输出', { count: state.stats.mathFallback }));
     }
     if (state.stats.placeholders > 0) {
-      addWarning(state, '图片缺失：有 ' + state.stats.placeholders + ' 处图片无法显示，已输出“[图片无法显示]”占位文本');
+      addWarning(state, i18nText('图片缺失：有 {count} 处图片无法显示，已输出“{placeholder}”占位文本', { count: state.stats.placeholders, placeholder: i18nText('[图片无法显示]') }));
     }
 
     var titlePara = '';

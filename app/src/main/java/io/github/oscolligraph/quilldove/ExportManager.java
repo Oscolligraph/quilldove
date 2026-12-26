@@ -113,7 +113,7 @@ final class ExportManager {
     private int exportHeight;
     private int exportWidth = EXPECTED_WIDTH;
     private int background;
-    private String suggestedName = "Quilldove-长图.png";
+    private String suggestedName = "Quilldove-export.png";
     private long sessionStarted = 0L;
     private File tempFile;
     private FrameLayout exportLayer;
@@ -131,6 +131,14 @@ final class ExportManager {
         this.io = io;
         this.mainHandler = new Handler(Looper.getMainLooper());
         this.listener = listener;
+    }
+
+    private String uiText(String zh) {
+        return AppText.t(this.store, zh);
+    }
+
+    private String uiFormat(String template, Object... args) {
+        return AppText.format(this.store, template, args);
     }
 
     boolean isActive() {
@@ -152,18 +160,18 @@ final class ExportManager {
             return;
         }
         if (active) {
-            emit(false, "已有导出任务正在进行，请稍候。", false, "busy");
+            emit(false, uiText("已有导出任务正在进行，请稍候。"), false, "busy");
             return;
         }
         if (json == null || json.length() == 0) {
-            emit(false, "导出数据不完整，请重试。", false, "payload");
+            emit(false, uiText("导出数据不完整，请重试。"), false, "payload");
             return;
         }
         JSONObject payload;
         try {
             payload = new JSONObject(json);
         } catch (Exception e) {
-            emit(false, "导出数据无法读取，请重试。", false, "payload");
+            emit(false, uiText("导出数据无法读取，请重试。"), false, "payload");
             return;
         }
         this.payloadJson = json;
@@ -183,7 +191,7 @@ final class ExportManager {
         this.tempFiles.clear();
         this.pageBytes = new long[0];
         this.pngEncoder = null;
-        showProgressDialog("正在排版和检查内容…", true, 0);
+        showProgressDialog(uiText("正在排版和检查内容…"), true, 0);
         createRenderer();
         scheduleLayoutTimeout();
     }
@@ -202,12 +210,12 @@ final class ExportManager {
     private String buildSuggestedName(JSONObject payload) {
         String raw = payload.optString("suggestedName", "").trim();
         if (raw.length() == 0) raw = payload.optString("title", "").trim();
-        if (raw.length() == 0) raw = "Quilldove-长图";
+        if (raw.length() == 0) raw = uiText("Quilldove-长图");
         raw = raw.replaceAll("\\.[mM][dD]$", "");
         raw = raw.replaceAll("[\\\\/:*?\"<>|\\u0000-\\u001F]", "-");
         raw = raw.replaceAll("\\s+", " ").trim();
         raw = raw.replaceAll("\\.+$", "").trim();
-        if (raw.length() == 0) raw = "Quilldove-长图";
+        if (raw.length() == 0) raw = uiText("Quilldove-长图");
         if (raw.length() > 72) raw = raw.substring(0, 72).trim();
         if (!raw.toLowerCase().endsWith(".png")) raw = raw + ".png";
         return raw;
@@ -220,7 +228,7 @@ final class ExportManager {
             @Override
             public void run() {
                 if (active && token == sessionToken && rendererAlive && exportHeight == 0) {
-                    failSession("排版超时，请重试或缩短文档。", "timeout");
+                    failSession(uiText("排版超时，请重试或缩短文档。"), "timeout");
                 }
             }
         };
@@ -306,14 +314,14 @@ final class ExportManager {
             @Override
             public void onReceivedError(WebView v, WebResourceRequest request, WebResourceError error) {
                 if (request != null && request.isForMainFrame()) {
-                    failSession("导出页面加载失败，请重试。", "load");
+                    failSession(uiText("导出页面加载失败，请重试。"), "load");
                 }
             }
 
             @Override
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail) {
                 if (!destroyed && active) {
-                    failSession("导出渲染进程意外退出，请重试。", "renderer");
+                    failSession(uiText("导出渲染进程意外退出，请重试。"), "renderer");
                 }
                 return true;
             }
@@ -326,7 +334,10 @@ final class ExportManager {
             }
         });
         rendererAlive = true;
-        view.loadUrl(EXPORT_URL);
+        Uri pageUri = Uri.parse(EXPORT_URL).buildUpon()
+                .appendQueryParameter("lang", store.getLanguage())
+                .build();
+        view.loadUrl(pageUri.toString());
     }
 
     private WebResourceResponse filterRequest(Uri uri) {
@@ -345,11 +356,11 @@ final class ExportManager {
     private void onRendererReady(final int width, final int height, final String pagesJson) {
         if (destroyed || !active || exportHeight != 0) return;
         if (width != EXPECTED_WIDTH) {
-            failSession("长图版心宽度异常，已停止导出。", "width");
+            failSession(uiText("长图版心宽度异常，已停止导出。"), "width");
             return;
         }
         if (height < 1 || height > MAX_HEIGHT * MAX_PAGES) {
-            failSession("长图高度超出支持范围，已停止导出。", "height");
+            failSession(uiText("长图高度超出支持范围，已停止导出。"), "height");
             return;
         }
         List<Page> parsed;
@@ -357,12 +368,12 @@ final class ExportManager {
             parsed = parsePages(pagesJson, height);
         } catch (Exception error) {
             Log.e(TAG, "invalid pages: " + pagesJson, error);
-            failSession("长图分页信息无效，已停止导出。", "pages");
+            failSession(uiText("长图分页信息无效，已停止导出。"), "pages");
             return;
         }
         if (Build.VERSION.SDK_INT < 29 && parsed.size() > 1) {
-            failSession("当前 Android 版本一次只能另存一张图片；这篇长图需要 " + parsed.size()
-                    + " 张。请升级到 Android 10 或以上版本后重试。", "legacy_pages");
+            failSession(uiFormat("当前 Android 版本一次只能另存一张图片；这篇长图需要 {0} 张。请升级到 Android 10 或以上版本后重试。",
+                    parsed.size()), "legacy_pages");
             return;
         }
         cancelLayoutTimeout();
@@ -377,7 +388,7 @@ final class ExportManager {
         totalTiles = 0;
         for (Page page : pages) totalTiles += tilesForPage(page);
         if (exportWebView == null) {
-            failSession("导出渲染器不可用，请重试。", "renderer");
+            failSession(uiText("导出渲染器不可用，请重试。"), "renderer");
             return;
         }
         startPage(0, sessionToken);
@@ -414,10 +425,10 @@ final class ExportManager {
         int tiles = Math.max(1, (page.height + Math.min(RASTER_TILE_HEIGHT, page.height) - 1)
                 / Math.min(RASTER_TILE_HEIGHT, page.height));
         if (pages.size() == 1) {
-            return "正在生成第 " + (tileIndex + 1) + " / " + tiles + " 张切片…";
+            return uiFormat("正在生成第 {0} / {1} 张切片…", tileIndex + 1, tiles);
         }
-        return "正在生成第 " + (pageIndex + 1) + " / " + pages.size() + " 张（切片 "
-                + (tileIndex + 1) + " / " + tiles + "）…";
+        return uiFormat("正在生成第 {0} / {1} 张（切片 {2} / {3}）…",
+                pageIndex + 1, pages.size(), tileIndex + 1, tiles);
     }
 
     private int percentFor(int pageIndex, int tileIndex) {
@@ -492,7 +503,7 @@ final class ExportManager {
                     } catch (Throwable error) {
                         Log.e(TAG, "draw tile failed", error);
                         if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
-                        failSession("生成图片时发生错误，请重试。", "draw");
+                        failSession(uiText("生成图片时发生错误，请重试。"), "draw");
                         return;
                     }
                     final Bitmap readyBitmap = bitmap;
@@ -544,7 +555,7 @@ final class ExportManager {
                                     mainHandler.post(new Runnable() {
                                         @Override
                                         public void run() {
-                                            if (isSessionCurrent(token)) failSession("写入图片时发生错误，请重试。", "encode");
+                                            if (isSessionCurrent(token)) failSession(uiText("写入图片时发生错误，请重试。"), "encode");
                                         }
                                     });
                                 }
@@ -557,7 +568,7 @@ final class ExportManager {
             });
         } catch (Throwable error) {
             Log.e(TAG, "capture setup failed", error);
-            failSession("写入图片时发生错误，请重试。", "encode");
+            failSession(uiText("写入图片时发生错误，请重试。"), "encode");
         }
     }
 
@@ -601,7 +612,7 @@ final class ExportManager {
             mainHandler.post(new Runnable() {
                 @Override
                 public void run() {
-                    if (isSessionCurrent(token)) failSession("图片文件校验失败，请重试。", "verify");
+                    if (isSessionCurrent(token)) failSession(uiText("图片文件校验失败，请重试。"), "verify");
                 }
             });
         }
@@ -620,7 +631,9 @@ final class ExportManager {
         // PNGs have been fully generated and verified. Release the renderer
         // before saving so the app does not retain an extra WebView.
         destroyRenderer();
-        showProgressDialog(pages.size() > 1 ? "正在保存 1 / " + pages.size() + " 张到相册…" : "正在保存到相册…", false, 50);
+        showProgressDialog(pages.size() > 1
+                ? uiFormat("正在保存 {0} / {1} 张到相册…", 1, pages.size())
+                : uiText("正在保存到相册…"), false, 50);
         io.execute(new Runnable() {
             @Override
             public void run() {
@@ -645,7 +658,7 @@ final class ExportManager {
             activity.startActivityForResult(intent, MainActivity.REQ_EXPORT_SAVE);
         } catch (Exception error) {
             awaitingSavePicker = false;
-            failSession("无法打开保存位置选择器，已取消导出。", "picker");
+            failSession(uiText("无法打开保存位置选择器，已取消导出。"), "picker");
         }
     }
 
@@ -675,8 +688,8 @@ final class ExportManager {
                     public void run() {
                         if (!isSessionCurrent(token)) return;
                         String label = count > 1
-                                ? "正在保存第 " + pageNumber + " / " + count + " 张到相册…"
-                                : "正在保存到相册…";
+                                ? uiFormat("正在保存第 {0} / {1} 张到相册…", pageNumber, count)
+                                : uiText("正在保存到相册…");
                         updateProgressDialog(label, false, Math.min(98, 50 + Math.round(pageNumber * 48f / count)));
                     }
                 });
@@ -717,7 +730,7 @@ final class ExportManager {
                     @Override
                     public void run() {
                         if (isSessionCurrent(token)) {
-                            failSession("保存到相册失败，请确认设备有可用存储空间后重试。", "gallery");
+                            failSession(uiText("保存到相册失败，请确认设备有可用存储空间后重试。"), "gallery");
                         }
                     }
                 });
@@ -762,10 +775,10 @@ final class ExportManager {
         awaitingSavePicker = false;
         final long token = sessionToken;
         if (uri == null) {
-            finishCancelled(token, "已取消导出，未保存图片。");
+            finishCancelled(token, uiText("已取消导出，未保存图片。"));
             return;
         }
-        showProgressDialog("正在保存到所选位置…", true, 0);
+        showProgressDialog(uiText("正在保存到所选位置…"), true, 0);
         io.execute(new Runnable() {
             @Override
             public void run() {
@@ -807,7 +820,7 @@ final class ExportManager {
             }
         } catch (Throwable error) {
             Log.e(TAG, "copy export failed", error);
-            errorMessage = "保存 PNG 长图失败，请重试。";
+            errorMessage = uiText("保存 PNG 长图失败，请重试。");
         } finally {
             try { if (in != null) in.close(); } catch (Exception ignored) { }
             try { if (out != null) out.close(); } catch (Exception ignored) { }
@@ -824,11 +837,11 @@ final class ExportManager {
             public void run() {
                 if (!isSessionCurrent(token)) return;
                 if (wasCancelled) {
-                    finishCancelled(token, "已取消导出，未保存图片。");
+                    finishCancelled(token, uiText("已取消导出，未保存图片。"));
                 } else if (success) {
                     finishSuccess(token, bytes, false, 1);
                 } else {
-                    failSession(message == null ? "保存 PNG 长图失败，请重试。" : message, "save");
+                    failSession(message == null ? uiText("保存 PNG 长图失败，请重试。") : message, "save");
                 }
             }
         });
@@ -852,7 +865,9 @@ final class ExportManager {
             payload.put("savedToGallery", savedToGallery);
             payload.put("ok", true);
             payload.put("cancelled", false);
-            payload.put("message", pageCount > 1 ? "已保存 PNG 长图（共 " + pageCount + " 张）。" : "已保存 PNG 长图。");
+            payload.put("message", pageCount > 1
+                    ? uiFormat("已保存 PNG 长图（共 {0} 张）。", pageCount)
+                    : uiText("已保存 PNG 长图。"));
             payload.put("type", "exportResult");
         } catch (Exception ignored) {
         }
@@ -875,7 +890,7 @@ final class ExportManager {
     void cancelByUser() {
         if (!active || destroyed) return;
         if (awaitingSavePicker) return; // the document picker owns the UI at this point
-        finishCancelled(sessionToken, "已取消导出，未保存图片。");
+        finishCancelled(sessionToken, uiText("已取消导出，未保存图片。"));
     }
 
     /**
@@ -886,7 +901,7 @@ final class ExportManager {
     void onHostConfigurationChanged() {
         if (!active || destroyed) return;
         if (awaitingSavePicker) return;
-        finishCancelled(sessionToken, "屏幕方向已改变，当前导出已取消，临时文件已清理。");
+        finishCancelled(sessionToken, uiText("屏幕方向已改变，当前导出已取消，临时文件已清理。"));
     }
 
     /** MainActivity back press fallback while the native progress dialog is showing. */
@@ -900,7 +915,7 @@ final class ExportManager {
         if (destroyed || !active) return;
         if (awaitingSavePicker) return;
         if (rendererAlive || tempFile != null || hasTempFiles()) {
-            failSession("应用已切到后台，当前导出已取消，临时文件已清理。", "background");
+            failSession(uiText("应用已切到后台，当前导出已取消，临时文件已清理。"), "background");
         }
     }
 
@@ -1001,9 +1016,9 @@ final class ExportManager {
             box.addView(progressBar, barParams);
 
             AlertDialog.Builder builder = new AlertDialog.Builder(activity);
-            builder.setTitle("导出 PNG 长图");
+            builder.setTitle(uiText("导出 PNG 长图"));
             builder.setView(box);
-            builder.setNegativeButton("取消", new DialogInterface.OnClickListener() {
+            builder.setNegativeButton(uiText("取消"), new DialogInterface.OnClickListener() {
                 @Override
                 public void onClick(DialogInterface dialog, int which) {
                     mainHandler.post(new Runnable() {
@@ -1125,7 +1140,7 @@ final class ExportManager {
                 public void run() {
                     if (destroyed || !active) return;
                     String safe = message == null || message.length() == 0
-                            ? "长图排版失败，请重试。" : message;
+                            ? uiText("长图排版失败，请重试。") : message;
                     failSession(safe, code == null ? "render" : code);
                 }
             });

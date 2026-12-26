@@ -105,25 +105,6 @@ public final class DocumentExportManager {
     private static final int COPY_BUFFER_SIZE = 256 * 1024;
     private static final int MAX_MESSAGE_CHARS = 300;
 
-    private static final String MSG_CANCELLED = "已取消导出，未保存文件。";
-    private static final String MSG_CANCELLED_PICKER = "已取消保存，未保存文件。";
-    private static final String MSG_BACKGROUND = "应用已切到后台，当前导出已取消，临时文件已清理。";
-    private static final String MSG_ROTATION = "屏幕方向已改变，当前导出已取消，临时文件已清理。";
-    private static final String MSG_WORD_INVALID = "生成的 Word 文件未通过校验，请重试。";
-    private static final String MSG_PDF_INVALID = "生成的 PDF 文件未通过校验，请重试。";
-    private static final String MSG_PDF_PAGES = "文档超过 300 页的安全上限，请拆分后重试。";
-    private static final String MSG_PDF_PRINT = "生成 PDF 失败，请重试。";
-    private static final String MSG_PAGE_LOAD = "导出页面加载失败，请重试。";
-    private static final String MSG_RENDERER_GONE = "导出页面意外退出，请重试。";
-    private static final String MSG_BUSY = "已有导出正在进行，请稍候。";
-    private static final String MSG_PAYLOAD = "导出数据无法读取，请重试。";
-    private static final String MSG_PAYLOAD_EMPTY = "导出数据不完整，请重试。";
-    private static final String MSG_FORMAT = "无法识别导出格式，请重试。";
-    private static final String MSG_TEMP = "无法创建临时文件，请检查设备存储空间后重试。";
-    private static final String MSG_PICKER = "无法打开保存位置选择器，已取消导出。";
-    private static final String MSG_RENDER = "文档生成失败，请重试。";
-    private static final String MSG_RENDER_STYLE = "文档排版失败，请重试。";
-
     /** Result channel to MainActivity: always invoked on the main thread. */
     public interface Listener {
         void onExportEvent(JSONObject event);
@@ -149,6 +130,8 @@ public final class DocumentExportManager {
 
     /** Current document session metadata (written on main before the page is loaded). */
     private volatile String docFormat = FORMAT_WORD;
+    /** AppStore language captured when this export started; never re-read mid-session. */
+    private volatile String sessionLanguage = DocumentExportText.ZH_CN;
     private String docTitle = "";
     private String suggestedName = "";
     private String displayName = "";
@@ -222,13 +205,13 @@ public final class DocumentExportManager {
     /** Host went to the background. Keeps waiting while the SAF picker is in front. */
     public void onHostStop() {
         if (destroyed || !active || awaitingSavePicker) return;
-        failSession(MSG_BACKGROUND, "background");
+        failSession(DocumentExportText.background(sessionLanguage), "background");
     }
 
     /** Host configuration changed. Keeps waiting while the SAF picker is in front. */
     public void onHostConfigurationChanged() {
         if (destroyed || !active || awaitingSavePicker) return;
-        finishCancelled(sessionToken, MSG_ROTATION);
+        finishCancelled(sessionToken, DocumentExportText.rotation(sessionLanguage));
     }
 
     /** Negative button / dialog cancel. */
@@ -244,7 +227,7 @@ public final class DocumentExportManager {
         }
         if (destroyed || !active || awaitingSavePicker) return;
         cancelPrint();
-        finishCancelled(sessionToken, MSG_CANCELLED);
+        finishCancelled(sessionToken, DocumentExportText.cancelled(sessionLanguage));
     }
 
     /** MainActivity onDestroy: silent teardown, no event. */
@@ -274,12 +257,13 @@ public final class DocumentExportManager {
 
     private void beginExport(String json) {
         if (destroyed) return;
+        final String language = languageForPayload(json);
         if (active) {
-            emitBusy(guessFormat(json));
+            emitBusy(guessFormat(json), language);
             return;
         }
         if (json == null || json.trim().isEmpty()) {
-            emitFailure(guessFormat(json), "payload", MSG_PAYLOAD_EMPTY);
+            emitFailure(guessFormat(json), "payload", DocumentExportText.payloadEmpty(language));
             return;
         }
         JSONObject payload;
@@ -287,27 +271,28 @@ public final class DocumentExportManager {
             payload = new JSONObject(json);
         } catch (Exception e) {
             Log.w(TAG, "startExport: invalid payload json", e);
-            emitFailure(guessFormat(json), "payload", MSG_PAYLOAD);
+            emitFailure(guessFormat(json), "payload", DocumentExportText.payload(language));
             return;
         }
         String format = normalizeFormat(optString(payload, "format"));
         if (format == null) {
-            emitFailure(FORMAT_WORD, "payload", MSG_FORMAT);
+            emitFailure(FORMAT_WORD, "payload", DocumentExportText.format(language));
             return;
         }
         String title = optString(payload, "title").replaceAll("\\s+", " ").trim();
         String requestedName = optString(payload, "suggestedName");
-        String safeName = sanitizeFileName(requestedName, format, title);
+        String safeName = sanitizeFileName(requestedName, format, title, language);
 
         final File cacheDir = activity.getCacheDir();
         if (cacheDir == null || !cacheDir.isDirectory()) {
-            emitFailure(format, "storage", MSG_TEMP);
+            emitFailure(format, "storage", DocumentExportText.temp(language));
             return;
         }
 
         long token = sessionToken + 1L;
         sessionToken = token;
         docFormat = format;
+        sessionLanguage = language;
         docTitle = title;
         suggestedName = safeName;
         displayName = safeName;
@@ -341,20 +326,20 @@ public final class DocumentExportManager {
                 tempFile = null;
                 payloadJson = null;
                 deleteTempFile();
-                emitFailure(format, "storage", MSG_TEMP);
+                emitFailure(format, "storage", DocumentExportText.temp(language));
                 return;
             }
         }
 
         active = true;
-        showProgressDialog("正在准备导出…", true, 0);
+        showProgressDialog(DocumentExportText.preparing(language), true, 0);
         createRenderer();
     }
 
     private void createRenderer() {
         if (destroyed || !active) return;
         if (rootView == null) {
-            failSession(MSG_PAGE_LOAD, "load");
+            failSession(DocumentExportText.pageLoad(sessionLanguage), "load");
             return;
         }
         if (rootView.getChildCount() > 0 && hostContent == null) {
@@ -430,7 +415,7 @@ public final class DocumentExportManager {
                 return true;
             }
         });
-        view.loadUrl(DOC_EXPORT_URL);
+        view.loadUrl(exportUrl(sessionLanguage));
     }
 
     // ------------------------------------------------------------------------------------
@@ -575,7 +560,9 @@ public final class DocumentExportManager {
             mainHandler.post(new Runnable() {
                 @Override
                 public void run() {
-                    if (isSessionCurrent(token)) failSession(MSG_PAGE_LOAD, "load");
+                    if (isSessionCurrent(token)) {
+                        failSession(DocumentExportText.pageLoad(sessionLanguage), "load");
+                    }
                 }
             });
         }
@@ -588,7 +575,9 @@ public final class DocumentExportManager {
             mainHandler.post(new Runnable() {
                 @Override
                 public void run() {
-                    if (isSessionCurrent(token)) failSession(MSG_RENDERER_GONE, "renderer");
+                    if (isSessionCurrent(token)) {
+                        failSession(DocumentExportText.rendererGone(sessionLanguage), "renderer");
+                    }
                 }
             });
             return true;
@@ -608,10 +597,10 @@ public final class DocumentExportManager {
             File source = tempFile;
             long bytes = source == null ? 0L : source.length();
             if (source == null || bytes <= 0L) {
-                failSession(MSG_WORD_INVALID, "verify");
+                failSession(DocumentExportText.wordInvalid(sessionLanguage), "verify");
                 return;
             }
-            updateProgressDialog("正在校验 Word 文档…", true, 0);
+            updateProgressDialog(DocumentExportText.validatingWord(sessionLanguage), true, 0);
             io.execute(new Runnable() {
                 @Override
                 public void run() {
@@ -628,7 +617,7 @@ public final class DocumentExportManager {
     private void onRendererFail(final long token, String code, String message) {
         if (!isSessionCurrent(token)) return;
         String safeCode = sanitizeCode(code);
-        String safeMessage = sanitizeMessage(message, MSG_RENDER);
+        String safeMessage = sanitizeMessage(message, DocumentExportText.render(sessionLanguage));
         Log.w(TAG, "document export page reported failure: code=" + safeCode + " message=" + safeMessage);
         failSession(safeMessage, safeCode);
     }
@@ -643,12 +632,12 @@ public final class DocumentExportManager {
             validateDocx(source);
         } catch (Throwable error) {
             Log.e(TAG, "docx validation failed", error);
-            postFailure(token, MSG_WORD_INVALID, "verify");
+            postFailure(token, DocumentExportText.wordInvalid(sessionLanguage), "verify");
             return;
         }
         if (!isSessionCurrent(token)) return;
         if (bytes != source.length()) {
-            postFailure(token, MSG_WORD_INVALID, "verify");
+            postFailure(token, DocumentExportText.wordInvalid(sessionLanguage), "verify");
             return;
         }
         saveValidated(token, source, bytes, 0);
@@ -705,10 +694,11 @@ public final class DocumentExportManager {
         if (!isSessionCurrent(token) || !printing) return;
         final WebView view = exportWebView;
         if (view == null) {
-            failSession(MSG_PDF_PRINT, "print");
+            failSession(DocumentExportText.pdfPrint(sessionLanguage), "print");
             return;
         }
-        final String jobTitle = docTitle == null || docTitle.isEmpty() ? "Quilldove 文档" : docTitle;
+        final String jobTitle = docTitle == null || docTitle.isEmpty()
+                ? DocumentExportText.defaultJobTitle(sessionLanguage) : docTitle;
         final PrintAttributes attributes;
         try {
             attributes = new PrintAttributes.Builder()
@@ -719,7 +709,7 @@ public final class DocumentExportManager {
                     .build();
         } catch (Throwable error) {
             Log.e(TAG, "cannot build print attributes", error);
-            failSession(MSG_PDF_PRINT, "print");
+            failSession(DocumentExportText.pdfPrint(sessionLanguage), "print");
             return;
         }
         final PrintDocumentAdapter adapter;
@@ -727,16 +717,16 @@ public final class DocumentExportManager {
             adapter = view.createPrintDocumentAdapter(jobTitle);
         } catch (Throwable error) {
             Log.e(TAG, "createPrintDocumentAdapter failed", error);
-            failSession(MSG_PDF_PRINT, "print");
+            failSession(DocumentExportText.pdfPrint(sessionLanguage), "print");
             return;
         }
         if (adapter == null) {
-            failSession(MSG_PDF_PRINT, "print");
+            failSession(DocumentExportText.pdfPrint(sessionLanguage), "print");
             return;
         }
         final CancellationSignal signal = new CancellationSignal();
         printSignal = signal;
-        updateProgressDialog("正在排版 A4 页面…", true, 0);
+        updateProgressDialog(DocumentExportText.layingOutA4(sessionLanguage), true, 0);
         try {
             // The API 35 SDK hides these callback constructors; DocExportPrintCallbacks (package
             // android.print) is the only legal place to instantiate them. onLayout's fifth
@@ -756,17 +746,17 @@ public final class DocumentExportManager {
                         @Override
                         public void onLayoutFailed(CharSequence error) {
                             Log.e(TAG, "PDF layout failed: " + error);
-                            postFailure(token, MSG_PDF_PRINT, "print");
+                            postFailure(token, DocumentExportText.pdfPrint(sessionLanguage), "print");
                         }
 
                         @Override
                         public void onLayoutCancelled() {
-                            finishCancelled(token, MSG_CANCELLED);
+                            finishCancelled(token, DocumentExportText.cancelled(sessionLanguage));
                         }
                     }), null);
         } catch (Throwable error) {
             Log.e(TAG, "PrintDocumentAdapter.onLayout threw", error);
-            failSession(MSG_PDF_PRINT, "print");
+            failSession(DocumentExportText.pdfPrint(sessionLanguage), "print");
         }
     }
 
@@ -776,18 +766,18 @@ public final class DocumentExportManager {
         if (pdfLayoutHandled) return;
         pdfLayoutHandled = true;
         if (signal != null && signal.isCanceled()) {
-            finishCancelled(token, MSG_CANCELLED);
+            finishCancelled(token, DocumentExportText.cancelled(sessionLanguage));
             return;
         }
         // Chromium reports an unknown page count (-1) in onLayoutFinished; a real count above
         // the safety limit can still be rejected early by another adapter implementation.
         if (info != null && info.getPageCount() > MAX_PDF_PAGES) {
-            failSession(MSG_PDF_PAGES, "pages");
+            failSession(DocumentExportText.pdfPages(sessionLanguage), "pages");
             return;
         }
         File target = tempFile;
         if (target == null) {
-            failSession(MSG_TEMP, "storage");
+            failSession(DocumentExportText.temp(sessionLanguage), "storage");
             return;
         }
         final ParcelFileDescriptor pfd;
@@ -798,11 +788,11 @@ public final class DocumentExportManager {
                             | ParcelFileDescriptor.MODE_TRUNCATE);
         } catch (Throwable error) {
             Log.e(TAG, "cannot open temp pdf for writing", error);
-            failSession(MSG_TEMP, "storage");
+            failSession(DocumentExportText.temp(sessionLanguage), "storage");
             return;
         }
         printPfd = pfd;
-        updateProgressDialog("正在写入 PDF 文件…", true, 0);
+        updateProgressDialog(DocumentExportText.writingPdf(sessionLanguage), true, 0);
         try {
             adapter.onWrite(new PageRange[]{PageRange.ALL_PAGES}, pfd, signal,
                     DocExportPrintCallbacks.write(new DocExportPrintCallbacks.WriteListener() {
@@ -825,17 +815,17 @@ public final class DocumentExportManager {
                         @Override
                         public void onWriteFailed(CharSequence error) {
                             Log.e(TAG, "PDF write failed: " + error);
-                            postFailure(token, MSG_PDF_PRINT, "print");
+                            postFailure(token, DocumentExportText.pdfPrint(sessionLanguage), "print");
                         }
 
                         @Override
                         public void onWriteCancelled() {
-                            finishCancelled(token, MSG_CANCELLED);
+                            finishCancelled(token, DocumentExportText.cancelled(sessionLanguage));
                         }
                     }));
         } catch (Throwable error) {
             Log.e(TAG, "PrintDocumentAdapter.onWrite threw", error);
-            failSession(MSG_PDF_PRINT, "print");
+            failSession(DocumentExportText.pdfPrint(sessionLanguage), "print");
         }
     }
 
@@ -844,12 +834,12 @@ public final class DocumentExportManager {
         closePrintPfd();
         File source = tempFile;
         if (source == null || !source.isFile() || source.length() <= 0L) {
-            failSession(MSG_PDF_INVALID, "verify");
+            failSession(DocumentExportText.pdfInvalid(sessionLanguage), "verify");
             return;
         }
         final long bytes = source.length();
         final int reported = rangeCount > 0 ? rangeCount : arrayLength;
-        updateProgressDialog("正在校验 PDF 文档…", true, 0);
+        updateProgressDialog(DocumentExportText.validatingPdf(sessionLanguage), true, 0);
         io.execute(new Runnable() {
             @Override
             public void run() {
@@ -885,17 +875,17 @@ public final class DocumentExportManager {
             pageCount = validatePdf(source, reportedPages);
         } catch (Throwable error) {
             Log.e(TAG, "pdf validation failed", error);
-            postFailure(token, MSG_PDF_INVALID, "verify");
+            postFailure(token, DocumentExportText.pdfInvalid(sessionLanguage), "verify");
             return;
         }
         if (!isSessionCurrent(token)) return;
         if (pageCount > MAX_PDF_PAGES) {
             Log.w(TAG, "pdf rejected: " + pageCount + " pages exceeds " + MAX_PDF_PAGES);
-            postFailure(token, MSG_PDF_PAGES, "pages");
+            postFailure(token, DocumentExportText.pdfPages(sessionLanguage), "pages");
             return;
         }
         if (bytes != source.length()) {
-            postFailure(token, MSG_PDF_INVALID, "verify");
+            postFailure(token, DocumentExportText.pdfInvalid(sessionLanguage), "verify");
             return;
         }
         saveValidated(token, source, bytes, pageCount);
@@ -984,7 +974,8 @@ public final class DocumentExportManager {
                                final int pageCount) {
         if (!isSessionCurrent(token)) return;
         if (Build.VERSION.SDK_INT >= 29) {
-            updateProgressDialog("正在保存" + formatLabel() + "…", false, 35);
+            updateProgressDialog(DocumentExportText.savingFormat(
+                    sessionLanguage, FORMAT_PDF.equals(docFormat)), false, 35);
             saveToDownloads(token, source, bytes, pageCount);
         } else {
             mainHandler.post(new Runnable() {
@@ -1015,7 +1006,7 @@ public final class DocumentExportManager {
             awaitingSavePicker = false;
             pendingBytes = 0;
             pendingPageCount = 0;
-            failSession(MSG_PICKER, "picker");
+            failSession(DocumentExportText.picker(sessionLanguage), "picker");
         }
     }
 
@@ -1027,7 +1018,7 @@ public final class DocumentExportManager {
             awaitingSavePicker = false;
             pendingBytes = 0;
             pendingPageCount = 0;
-            finishCancelled(token, MSG_CANCELLED_PICKER);
+            finishCancelled(token, DocumentExportText.cancelledPicker(sessionLanguage));
             return;
         }
         awaitingSavePicker = false;
@@ -1037,10 +1028,11 @@ public final class DocumentExportManager {
         pendingBytes = 0;
         pendingPageCount = 0;
         if (source == null || !source.isFile()) {
-            failSession(MSG_PDF_INVALID, "verify");
+            failSession(DocumentExportText.pdfInvalid(sessionLanguage), "verify");
             return;
         }
-        showProgressDialog("正在保存" + formatLabel() + "…", false, 35);
+        showProgressDialog(DocumentExportText.savingFormat(
+                sessionLanguage, FORMAT_PDF.equals(docFormat)), false, 35);
         io.execute(new Runnable() {
             @Override
             public void run() {
@@ -1068,13 +1060,13 @@ public final class DocumentExportManager {
                 deleteUriQuietly(resolver, uri);
                 return;
             }
-            updateProgressDialog("正在写入文件…", false, 40);
+            updateProgressDialog(DocumentExportText.writingFile(sessionLanguage), false, 40);
             copyFileToUri(resolver, source, uri, token, "wt", 40);
             if (!isSessionCurrent(token)) {
                 deleteUriQuietly(resolver, uri);
                 return;
             }
-            updateProgressDialog("正在保存…", false, 96);
+            updateProgressDialog(DocumentExportText.saving(sessionLanguage), false, 96);
             ContentValues done = new ContentValues();
             done.put(MediaStore.MediaColumns.IS_PENDING, 0);
             int updated = resolver.update(uri, done, null, null);
@@ -1091,7 +1083,8 @@ public final class DocumentExportManager {
         } catch (Throwable error) {
             Log.e(TAG, "save document to Downloads failed", error);
             if (uri != null) deleteUriQuietly(resolver, uri);
-            postFailure(token, "保存" + formatLabel() + "失败，请确认设备有可用存储空间后重试。", "save");
+            postFailure(token, DocumentExportText.saveFailed(
+                    sessionLanguage, FORMAT_PDF.equals(docFormat), false), "save");
         }
     }
 
@@ -1101,13 +1094,13 @@ public final class DocumentExportManager {
         if (!isSessionCurrent(token)) return;
         final ContentResolver resolver = activity.getContentResolver();
         try {
-            updateProgressDialog("正在写入文件…", false, 40);
+            updateProgressDialog(DocumentExportText.writingFile(sessionLanguage), false, 40);
             copyFileToUri(resolver, source, uri, token, "w", 40);
             if (!isSessionCurrent(token)) {
                 deleteUriQuietly(resolver, uri);
                 return;
             }
-            updateProgressDialog("正在保存…", false, 96);
+            updateProgressDialog(DocumentExportText.saving(sessionLanguage), false, 96);
             postSuccess(token, displayName, bytes, false, pageCount);
         } catch (CopyCancelledException e) {
             deleteUriQuietly(resolver, uri);
@@ -1115,7 +1108,8 @@ public final class DocumentExportManager {
         } catch (Throwable error) {
             Log.e(TAG, "save document to selected uri failed", error);
             deleteUriQuietly(resolver, uri);
-            postFailure(token, "保存" + formatLabel() + "失败，请确认所选位置可写入后重试。", "save");
+            postFailure(token, DocumentExportText.saveFailed(
+                    sessionLanguage, FORMAT_PDF.equals(docFormat), true), "save");
         }
     }
 
@@ -1146,7 +1140,7 @@ public final class DocumentExportManager {
                 int percent = basePercent + (int) Math.min(50L, copied * 50L / sourceLength);
                 if (percent != lastPercent) {
                     lastPercent = percent;
-                    updateProgressDialog("正在写入文件…", false, percent);
+                    updateProgressDialog(DocumentExportText.writingFile(sessionLanguage), false, percent);
                 }
             }
             out.flush();
@@ -1315,7 +1309,7 @@ public final class DocumentExportManager {
     private void failSession(String message, String code) {
         if (destroyed || !active) return;
         String format = docFormat;
-        String safeMessage = sanitizeMessage(message, MSG_RENDER);
+        String safeMessage = sanitizeMessage(message, DocumentExportText.render(sessionLanguage));
         String safeCode = sanitizeCode(code);
         cleanupSession();
         emit(format, false, safeMessage, false, safeCode);
@@ -1328,6 +1322,7 @@ public final class DocumentExportManager {
             public void run() {
                 if (!isSessionCurrent(token)) return;
                 String format = docFormat;
+                String language = sessionLanguage;
                 cleanupSession();
                 try {
                     JSONObject event = new JSONObject();
@@ -1339,7 +1334,8 @@ public final class DocumentExportManager {
                     event.put("bytes", bytes);
                     event.put("savedToDownloads", savedToDownloads);
                     event.put("pageCount", pageCount);
-                    event.put("message", FORMAT_PDF.equals(format) ? "已保存 PDF 文档" : "已保存 Word 文档");
+                    event.put("message", DocumentExportText.saved(
+                            language, FORMAT_PDF.equals(format)));
                     safeEmit(event);
                 } catch (Exception e) {
                     Log.w(TAG, "could not build exportResult event", e);
@@ -1371,8 +1367,8 @@ public final class DocumentExportManager {
         emit(format, false, message, false, code);
     }
 
-    private void emitBusy(String format) {
-        emit(format, false, MSG_BUSY, false, "busy");
+    private void emitBusy(String format, String language) {
+        emit(format, false, DocumentExportText.busy(language), false, "busy");
     }
 
     private void safeEmit(JSONObject event) {
@@ -1386,10 +1382,6 @@ public final class DocumentExportManager {
     // ------------------------------------------------------------------------------------
     // Progress dialog
     // ------------------------------------------------------------------------------------
-
-    private String formatLabel() {
-        return FORMAT_PDF.equals(docFormat) ? "PDF 文档" : "Word 文档";
-    }
 
     private void showProgressDialog(String message, boolean indeterminate, int percent) {
         if (destroyed || activity == null || activity.isFinishing()) return;
@@ -1415,19 +1407,21 @@ public final class DocumentExportManager {
             box.addView(progressBar, barParams);
 
             AlertDialog.Builder builder = new AlertDialog.Builder(activity);
-            builder.setTitle(FORMAT_PDF.equals(docFormat) ? "导出 PDF 文档" : "导出 Word 文档");
+            builder.setTitle(DocumentExportText.exportTitle(
+                    sessionLanguage, FORMAT_PDF.equals(docFormat)));
             builder.setView(box);
-            builder.setNegativeButton("取消", new DialogInterface.OnClickListener() {
-                @Override
-                public void onClick(DialogInterface dialog, int which) {
-                    mainHandler.post(new Runnable() {
+            builder.setNegativeButton(DocumentExportText.cancel(sessionLanguage),
+                    new DialogInterface.OnClickListener() {
                         @Override
-                        public void run() {
-                            cancelByUser();
+                        public void onClick(DialogInterface dialog, int which) {
+                            mainHandler.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    cancelByUser();
+                                }
+                            });
                         }
                     });
-                }
-            });
             builder.setOnCancelListener(new DialogInterface.OnCancelListener() {
                 @Override
                 public void onCancel(DialogInterface dialog) {
@@ -1518,15 +1512,42 @@ public final class DocumentExportManager {
         return FORMAT_PDF.equals(format) ? MIME_PDF : MIME_WORD;
     }
 
+    /** Reads the AppStore language for this export attempt; defaults to Chinese. */
+    private String currentLanguage() {
+        if (store == null) return DocumentExportText.ZH_CN;
+        return AppStore.normalizeLanguage(store.getLanguage());
+    }
+
+    /** Uses the valid language snapshot sent by the export UI, with store fallback. */
+    private String languageForPayload(String json) {
+        if (json != null && !json.trim().isEmpty()) {
+            try {
+                Object raw = new JSONObject(json).opt("language");
+                if (raw instanceof String) return AppStore.normalizeLanguage((String) raw);
+            } catch (Exception ignored) {
+            }
+        }
+        return currentLanguage();
+    }
+
+    /** Loads the hidden export page with the same language snapshot stored in the payload. */
+    private static String exportUrl(String language) {
+        return Uri.parse(DOC_EXPORT_URL).buildUpon()
+                .appendQueryParameter("lang", language)
+                .build()
+                .toString();
+    }
+
     /**
      * Sanitizes the suggested file name, strips an existing document extension and forces the
      * extension for the requested format. The final name (including extension) is at most 90
-     * characters. Falls back to "Quilldove-文档".
+     * characters. Falls back to a localized "Quilldove" document name.
      */
-    private static String sanitizeFileName(String raw, String format, String title) {
+    private static String sanitizeFileName(String raw, String format, String title,
+                                           String language) {
         String base = raw == null ? "" : raw.trim();
         if (base.isEmpty() && title != null) base = title.trim();
-        if (base.isEmpty()) base = "Quilldove-文档";
+        if (base.isEmpty()) base = DocumentExportText.defaultFileName(language);
         base = base.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1F]", "-");
         base = base.replaceAll("\\s+", " ").trim();
         base = base.replaceFirst("(?i)\\.(docx|doc|pdf)$", "");
@@ -1538,7 +1559,7 @@ public final class DocumentExportManager {
             base = base.substring(0, maxBase);
             base = base.replaceAll("[. ]+$", "");
         }
-        if (base.isEmpty()) base = "Quilldove-文档";
+        if (base.isEmpty()) base = DocumentExportText.defaultFileName(language);
         if (base.length() > maxBase) base = base.substring(0, maxBase);
         return base + ext;
     }

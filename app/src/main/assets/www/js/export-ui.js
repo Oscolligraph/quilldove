@@ -2,6 +2,37 @@
 (function () {
   'use strict';
 
+  function T(source, vars) {
+    return window.QI18n.t(source, vars);
+  }
+
+  function localeNumber(value) {
+    const number = Number(value) || 0;
+    if (window.QI18n.getLanguage() !== 'en') return String(number);
+    try {
+      return new Intl.NumberFormat(window.QI18n.locale()).format(number);
+    } catch (err) {
+      return String(number);
+    }
+  }
+
+  function localeBytes(bytes) {
+    const formatted = ctx.formatBytes(bytes);
+    if (window.QI18n.getLanguage() !== 'en') return formatted;
+    const match = /^(\d+)(?:\.(\d+))?(.*)$/.exec(String(formatted).trim());
+    if (!match) return formatted;
+    const fractionDigits = match[2] ? match[2].length : 0;
+    try {
+      const number = new Intl.NumberFormat(window.QI18n.locale(), {
+        minimumFractionDigits: fractionDigits,
+        maximumFractionDigits: Math.max(fractionDigits, 3)
+      }).format(Number(match[1] + (match[2] ? '.' + match[2] : '')));
+      return number + match[3];
+    } catch (err) {
+      return formatted;
+    }
+  }
+
   const TOKEN_KEYS = [
     '--bg', '--surface', '--surface-raised', '--surface-muted', '--code-bg',
     '--text', '--text-soft', '--text-faint', '--border', '--border-soft', '--border-strong',
@@ -38,48 +69,48 @@
   function formatConfig() {
     if (formatChoice === 'word') {
       return {
-        eyebrow: 'WORD DOCUMENT',
-        meta: '整篇文档 · A4 纵向 · 可编辑 Word 文档 · 不含顶栏、目录和操作按钮',
-        featureLabel: 'Word 可编辑',
-        featureValue: '标题带大纲级别',
-        footnote: '默认存入 下载/Quilldove；A4 白底黑字的 Word 文档，不受当前深浅色影响，不会修改原 Markdown。',
-        issuesNote: '这些问题会按占位、源码或原始文本导出。你可以先修正，或仍然导出 Word 文档。',
-        idleLabel: '导出 Word 文档',
-        retryLabel: '重试导出 Word 文档',
-        ackLabel: '仍然导出 Word 文档',
-        renderingLabel: '正在生成 Word 文档…',
-        emptyDetail: '请先写一点内容并保存，再回来导出 Word 文档。',
+        eyebrow: T('WORD DOCUMENT'),
+        meta: T('整篇文档 · A4 纵向 · 可编辑 Word 文档 · 不含顶栏、目录和操作按钮'),
+        featureLabel: T('Word 可编辑'),
+        featureValue: T('标题带大纲级别'),
+        footnote: T('默认存入 下载/Quilldove；A4 白底黑字的 Word 文档，不受当前深浅色影响，不会修改原 Markdown。'),
+        issuesNote: T('这些问题会按占位、源码或原始文本导出。你可以先修正，或仍然导出 Word 文档。'),
+        idleLabel: T('导出 Word 文档'),
+        retryLabel: T('重试导出 Word 文档'),
+        ackLabel: T('仍然导出 Word 文档'),
+        renderingLabel: T('正在生成 Word 文档…'),
+        emptyDetail: T('请先写一点内容并保存，再回来导出 Word 文档。'),
         icon: 'i-file-text'
       };
     }
     if (formatChoice === 'pdf') {
       return {
-        eyebrow: 'PDF DOCUMENT',
-        meta: '整篇文档 · A4 纵向 · 嵌入字体 PDF · 不含顶栏、目录和操作按钮',
-        featureLabel: 'PDF 呈现',
-        featureValue: '内嵌字体 · 可选可搜',
-        footnote: '默认存入 下载/Quilldove；A4 白底黑字的 PDF，不受当前深浅色影响，不会修改原 Markdown。',
-        issuesNote: '这些问题会按占位、源码或原始文本导出。你可以先修正，或仍然导出 PDF 文档。',
-        idleLabel: '导出 PDF 文档',
-        retryLabel: '重试导出 PDF 文档',
-        ackLabel: '仍然导出 PDF 文档',
-        renderingLabel: '正在生成 PDF 文档…',
-        emptyDetail: '请先写一点内容并保存，再回来导出 PDF 文档。',
+        eyebrow: T('PDF DOCUMENT'),
+        meta: T('整篇文档 · A4 纵向 · 嵌入字体 PDF · 不含顶栏、目录和操作按钮'),
+        featureLabel: T('PDF 呈现'),
+        featureValue: T('内嵌字体 · 可选可搜'),
+        footnote: T('默认存入 下载/Quilldove；A4 白底黑字的 PDF，不受当前深浅色影响，不会修改原 Markdown。'),
+        issuesNote: T('这些问题会按占位、源码或原始文本导出。你可以先修正，或仍然导出 PDF 文档。'),
+        idleLabel: T('导出 PDF 文档'),
+        retryLabel: T('重试导出 PDF 文档'),
+        ackLabel: T('仍然导出 PDF 文档'),
+        renderingLabel: T('正在生成 PDF 文档…'),
+        emptyDetail: T('请先写一点内容并保存，再回来导出 PDF 文档。'),
         icon: 'i-file-text'
       };
     }
     return {
-      eyebrow: 'PNG LONG IMAGE',
-      meta: '整篇文档 · 超长自动分成多张 PNG · 不含顶栏、目录和操作按钮',
+      eyebrow: T('PNG LONG IMAGE'),
+      meta: T('整篇文档 · 超长自动分成多张 PNG · 不含顶栏、目录和操作按钮'),
       featureLabel: '',
       featureValue: '',
-      footnote: '默认存入相册 Pictures/Quilldove；超长自动分成多张，不会修改原 Markdown。',
-      issuesNote: '这些问题会按阅读页的占位或源码导出。你可以先修正，或仍然生成。',
-      idleLabel: '生成并存入相册',
-      retryLabel: '重试生成并存入相册',
-      ackLabel: '仍然生成并存入相册',
-      renderingLabel: '正在生成…',
-      emptyDetail: '请先写一点内容并保存，再回来生成 PNG 长图。',
+      footnote: T('默认存入相册 Pictures/Quilldove；超长自动分成多张，不会修改原 Markdown。'),
+      issuesNote: T('这些问题会按阅读页的占位或源码导出。你可以先修正，或仍然生成。'),
+      idleLabel: T('生成并存入相册'),
+      retryLabel: T('重试生成并存入相册'),
+      ackLabel: T('仍然生成并存入相册'),
+      renderingLabel: T('正在生成…'),
+      emptyDetail: T('请先写一点内容并保存，再回来生成 PNG 长图。'),
       icon: 'i-image'
     };
   }
@@ -133,11 +164,11 @@
   function open() {
     if (!ctx || !dom) return false;
     if (!ctx.state || ctx.state.view !== 'reader' || !ctx.state.currentDoc) {
-      ctx.toast('请先打开一篇文档，再导出文档。');
+      ctx.toast(T('请先打开一篇文档，再导出文档。'));
       return false;
     }
     if (!nativeBridgeReady('png')) {
-      ctx.toast('请在 Quilldove App 中导出文档。');
+      ctx.toast(T('请在 Quilldove App 中导出文档。'));
       return false;
     }
     phase = 'idle';
@@ -175,7 +206,7 @@
 
   function updateDocInfo() {
     const doc = ctx.state.currentDoc;
-    dom.docTitle.textContent = '《' + ctx.displayTitle(doc) + '》';
+    dom.docTitle.textContent = T('《{title}》', { title: ctx.displayTitle(doc) });
   }
 
   function chooseStyle(next) {
@@ -233,11 +264,11 @@
       button.setAttribute('aria-pressed', selected ? 'true' : 'false');
     });
     const settings = ctx.getSettings ? ctx.getSettings() : {};
-    const font = settings.fontFamily === 'sans' ? '黑体' : '宋体';
+    const font = T(settings.fontFamily === 'sans' ? '黑体' : '宋体');
     const dark = document.body.dataset.theme === 'dark';
     dom.styleHint.textContent = styleChoice === 'current'
-      ? '沿用当前的' + (dark ? '深色' : '浅色') + '配色、' + font + '与主题强调色。'
-      : '暖白纸面、深色文字，保留' + font + '与主题强调色。';
+      ? T('沿用当前的{dark}配色、{font}与主题强调色。', { dark: T(dark ? '深色' : '浅色'), font: font })
+      : T('暖白纸面、深色文字，保留{font}与主题强调色。', { font: font });
   }
 
   function syncControls() {
@@ -250,7 +281,7 @@
     dom.closeBtn.disabled = phase === 'rendering';
     let label;
     if (phase === 'rendering') label = cfg.renderingLabel;
-    else if (phase === 'done') label = '完成';
+    else if (phase === 'done') label = T('完成');
     else if (retryLabel) label = cfg.retryLabel;
     else if (issuesAcknowledged) label = cfg.ackLabel;
     else label = cfg.idleLabel;
@@ -263,26 +294,30 @@
     const img = st.imageIssues || { external: 0, local: 0 };
     const external = Math.max(0, Number(img.external) || 0);
     const local = Math.max(0, Number(img.local) || 0);
-    if (external > 0) issues.push(external + ' 张在线图片不会加载，将按阅读页的占位导出。');
-    if (local > 0) issues.push(local + ' 张本地图片无法读取，将按阅读页的占位导出。');
+    if (external > 0) {
+      issues.push(T('{count} 张在线图片不会加载，将按阅读页的占位导出。', { count: localeNumber(external) }));
+    }
+    if (local > 0) {
+      issues.push(T('{count} 张本地图片无法读取，将按阅读页的占位导出。', { count: localeNumber(local) }));
+    }
     const content = document.getElementById('readerContent');
     if (content) {
       const placeholders = content.querySelectorAll('.image-missing').length;
       if (placeholders > external + local) {
-        issues.push((placeholders - external - local) + ' 张图片未能显示，将按阅读页的占位导出。');
+        issues.push(T('{count} 张图片未能显示，将按阅读页的占位导出。', { count: localeNumber(placeholders - external - local) }));
       }
       const mermaidFailed = Math.max(Number(st.mermaidErrors) || 0, content.querySelectorAll('.mermaid-error').length);
       if (mermaidFailed > 0) {
-        issues.push(mermaidFailed + ' 个 Mermaid 图表在阅读页未能渲染，将以原始代码的形式导出。');
+        issues.push(T('{count} 个 Mermaid 图表在阅读页未能渲染，将以原始代码的形式导出。', { count: localeNumber(mermaidFailed) }));
       }
       if (formatChoice === 'word' || formatChoice === 'pdf') {
         const formulaErrors = content.querySelectorAll('.katex-error').length;
         if (formulaErrors > 0) {
-          issues.push(formulaErrors + ' 处公式在阅读页未能渲染，将按原始文本导出。');
+          issues.push(T('{count} 处公式在阅读页未能渲染，将按原始文本导出。', { count: localeNumber(formulaErrors) }));
         }
       }
     } else if (Number(st.mermaidErrors) > 0) {
-      issues.push(Number(st.mermaidErrors) + ' 个 Mermaid 图表在阅读页未能渲染，将以原始代码的形式导出。');
+      issues.push(T('{count} 个 Mermaid 图表在阅读页未能渲染，将以原始代码的形式导出。', { count: localeNumber(Number(st.mermaidErrors)) }));
     }
     return issues;
   }
@@ -351,6 +386,7 @@
     const doc = ctx.state.currentDoc;
     const settings = ctx.getSettings();
     const title = ctx.displayTitle(doc);
+    const language = window.QI18n.getLanguage();
     const settingsSnapshot = {
       fontFamily: settings.fontFamily === 'sans' ? 'sans' : 'serif',
       fontSize: settings.fontSize,
@@ -366,13 +402,14 @@
         folderId: doc.folderId || null,
         relativePath: doc.relativePath || '',
         allowMermaidFallback: issuesAcknowledged === true,
+        language: language,
         settings: settingsSnapshot
       };
     }
     const payload = {
       version: 1,
       title: title,
-      suggestedName: title + '-长图.png',
+      suggestedName: title + (language === 'en' ? '-long-image.png' : '-长图.png'),
       markdown: String(doc.markdown || ''),
       folderId: doc.folderId || null,
       relativePath: doc.relativePath || '',
@@ -380,6 +417,7 @@
       effectiveTheme: document.body.dataset.theme === 'dark' ? 'dark' : 'light',
       tokenSet: styleChoice === 'current' ? collectTokens() : {},
       allowMermaidFallback: issuesAcknowledged === true,
+      language: language,
       settings: settingsSnapshot
     };
     payload.tokens = payload.tokenSet;
@@ -394,15 +432,19 @@
     const st = ctx.state || {};
     const doc = st.currentDoc;
     if (st.view !== 'reader' || !doc) {
-      setStatus('error', '请先打开一篇文档。', '导出不会修改原稿，回到阅读页后重试即可。');
+      setStatus('error', T('请先打开一篇文档。'), T('导出不会修改原稿，回到阅读页后重试即可。'));
       return;
     }
     if (!String(doc.markdown || '').trim()) {
-      setStatus('error', '没有可导出的正文。', cfg.emptyDetail);
+      setStatus('error', T('没有可导出的正文。'), cfg.emptyDetail);
       return;
     }
     if (!nativeBridgeReady(formatChoice)) {
-      setStatus('error', '当前版本不支持导出' + (formatChoice === 'word' ? ' Word 文档。' : ' PDF 文档。'), '请更新到包含文档导出功能的最新版本后重试。');
+      setStatus(
+        'error',
+        T(formatChoice === 'word' ? '当前版本不支持导出 Word 文档。' : '当前版本不支持导出 PDF 文档。'),
+        T('请更新到包含文档导出功能的最新版本后重试。')
+      );
       return;
     }
     let issues = [];
@@ -419,7 +461,7 @@
     try {
       json = JSON.stringify(buildPayload());
     } catch (err) {
-      setStatus('error', '导出准备失败，请重试。', '当前文档的内容未能整理成导出快照。');
+      setStatus('error', T('导出准备失败，请重试。'), T('当前文档的内容未能整理成导出快照。'));
       return;
     }
     clearStatus();
@@ -433,7 +475,7 @@
     } catch (err) {
       phase = 'idle';
       retryLabel = true;
-      setStatus('error', '无法开始导出，请重试。', '导出服务没有响应，文档和当前设置都没有受到影响。');
+      setStatus('error', T('无法开始导出，请重试。'), T('导出服务没有响应，文档和当前设置都没有受到影响。'));
       syncControls();
     }
   }
@@ -454,13 +496,24 @@
       const bytes = Number(evt.bytes) || 0;
       const pageCount = Math.max(1, Number(evt.pageCount) || 1);
       const toGallery = evt.savedToGallery === true;
-      const location = toGallery ? '已存入相册 Pictures/Quilldove' : '已保存到你选择的位置';
+      const location = T(toGallery ? '已存入相册 Pictures/Quilldove' : '已保存到你选择的位置');
       if (pageCount > 1) {
-        const detail = '共 ' + pageCount + ' 张 · 每张宽 ' + w + ' px · 合计 ' + ctx.formatBytes(bytes) + ' · ' + location;
-        setStatus('success', '已保存 ' + pageCount + ' 张 PNG 长图', detail);
+        const count = localeNumber(pageCount);
+        const detail = T('共 {count} 张 · 每张宽 {width} px · 合计 {size} · {location}', {
+          count: count,
+          width: localeNumber(w),
+          size: localeBytes(bytes),
+          location: location
+        });
+        setStatus('success', T('已保存 {count} 张 PNG 长图', { count: count }), detail);
       } else {
-        const detail = w + ' × ' + h + ' px · ' + ctx.formatBytes(bytes) + ' · ' + location;
-        setStatus('success', '已保存 PNG 长图', detail);
+        const detail = T('{width} × {height} px · {size} · {location}', {
+          width: localeNumber(w),
+          height: localeNumber(h),
+          size: localeBytes(bytes),
+          location: location
+        });
+        setStatus('success', T('已保存 PNG 长图'), detail);
       }
       syncControls();
       return;
@@ -469,10 +522,10 @@
     issuesAcknowledged = false;
     if (evt.cancelled) {
       retryLabel = false;
-      setStatus('info', evt.message || '已取消导出，未保存图片。', '原 Markdown 没有任何改动。');
+      setStatus('info', evt.message || T('已取消导出，未保存图片。'), T('原 Markdown 没有任何改动。'));
     } else {
       retryLabel = true;
-      setStatus('error', evt.message || '导出没有完成，请重试。', '没有写入不完整的图片，原 Markdown 没有任何改动。');
+      setStatus('error', evt.message || T('导出没有完成，请重试。'), T('没有写入不完整的图片，原 Markdown 没有任何改动。'));
     }
     syncControls();
   }
@@ -487,16 +540,16 @@
       const bytes = Number(evt.bytes) || 0;
       const fileName = String(evt.fileName || '');
       const toDownloads = evt.savedToDownloads === true;
-      const location = toDownloads ? '已存入 下载/Quilldove' : '已保存到你选择的位置';
+      const location = T(toDownloads ? '已存入 下载/Quilldove' : '已保存到你选择的位置');
       const parts = [];
       if (fileName) parts.push(fileName);
       if (!isWord) {
         const pdfPages = Math.max(0, Number(evt.pageCount) || 0);
-        if (pdfPages > 0) parts.push(pdfPages + ' 页');
+        if (pdfPages > 0) parts.push(T('{count} 页', { count: localeNumber(pdfPages) }));
       }
-      parts.push(ctx.formatBytes(bytes));
+      parts.push(localeBytes(bytes));
       parts.push(location);
-      setStatus('success', isWord ? '已保存 Word 文档' : '已保存 PDF 文档', parts.join(' · '));
+      setStatus('success', T(isWord ? '已保存 Word 文档' : '已保存 PDF 文档'), parts.join(' · '));
       syncControls();
       return;
     }
@@ -504,10 +557,10 @@
     issuesAcknowledged = false;
     if (evt.cancelled) {
       retryLabel = false;
-      setStatus('info', evt.message || '已取消导出，未保存文件。', '原 Markdown 没有任何改动。');
+      setStatus('info', evt.message || T('已取消导出，未保存文件。'), T('原 Markdown 没有任何改动。'));
     } else {
       retryLabel = true;
-      setStatus('error', evt.message || (isWord ? 'Word 导出没有完成，请重试。' : 'PDF 导出没有完成，请重试。'), '没有写入不完整的文件，原 Markdown 没有任何改动。');
+      setStatus('error', evt.message || T(isWord ? 'Word 导出没有完成，请重试。' : 'PDF 导出没有完成，请重试。'), T('没有写入不完整的文件，原 Markdown 没有任何改动。'));
     }
     syncControls();
   }
