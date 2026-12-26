@@ -75,7 +75,7 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 | ![Android 原生阅读](docs/screenshots/android-reader.png) | ![Android 原生编辑器](docs/screenshots/editor-mobile.png) | ![更新面板](docs/screenshots/update-available.png) |
 
 > 说明：`update-available.png` 使用测试桥接展示更新流程的 UI，图中版本不一定对应当前可下载版本；当前公开 Release 版本为
-> v2.3.0（v2.3.1 为本地候选、尚未发布），是否可更新取决于仓库是否已发布更高版本的 Release。截图中的书目、文本均为演示内容。
+> v2.3.1，是否可更新取决于仓库是否已发布更高版本的 Release。截图中的书目、文本均为演示内容。
 
 ## 下载与安装
 

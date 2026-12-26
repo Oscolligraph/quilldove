@@ -22,7 +22,7 @@ Windows PowerShell：
 (Get-FileHash .\Quilldove-v2.3.1.apk -Algorithm SHA256).Hash
 ```
 
-上述信息对应使用正式发布密钥签名的本地 2.3.1 候选构建（尚未发布到 GitHub Release）。改动源码或重新构建都会改变 APK 的哈希。
+上述信息对应使用正式发布密钥签名的 v2.3.1 正式发布构建（已发布到 GitHub Release）。改动源码或重新构建都会改变 APK 的哈希。
 
 - 安装与使用：[../docs/USER_GUIDE.md](../docs/USER_GUIDE.md)
 - 从 2.3.0 / 2.2.0 / 2.1.0 / 2.0.0 升级：沿用同一把发布签名密钥，可直接在应用内下载安装并保留本地文档、设置与文件夹授权。
