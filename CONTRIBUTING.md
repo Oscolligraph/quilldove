@@ -11,7 +11,7 @@
 - 测试：Node.js 18+，Playwright + 系统 Chrome / Edge（见 `tests/package.json`）。
 
 ```bash
-# Web UI 冒烟测试（29 项）
+# Web UI 测试（29 项原有检查 + 8 组双语检查）
 cd tests
 npm ci
 npm test
@@ -20,7 +20,7 @@ npm test
 bash scripts/build-apk.sh
 ```
 
-具体环境变量和签名构建方式见 [从源码构建](README.md#从源码构建)；模块与桥接协议见 [架构说明](docs/ARCHITECTURE.md)。
+具体环境变量和签名构建方式见 [从源码构建](README.zh.md#从源码构建)；模块与桥接协议见 [架构说明](docs/ARCHITECTURE.md)。
 
 ## 提交改动
 
@@ -34,7 +34,7 @@ bash scripts/build-apk.sh
 - **不要引入新的运行时联网**：阅读、编辑、本地图片、字体、脚本全部打包离线；唯一允许的联网是 GitHub Releases 更新检查与下载。
 - 不引入账号、分析 / 崩溃上报、广告、云同步或远程资源 CDN。
 - Web UI 保持无构建、直接可运行；如确需引入第三方前端库，请把构建后的离线产物与许可证一并提交，并在 `THIRD_PARTY_NOTICES.md` 登记。
-- 新增界面文案使用简体中文，保持简短、平静、直白；用户可见字符串用全角标点。
+- 新增界面文案以简体中文为源、保持简短平静直白（中文用户可见字符串用全角标点），并在对应模块的英文词典中补齐英文；原生界面文案同步补入 `AppText` / `DocumentExportText`，同时补测试覆盖。
 - Java 代码不新增第三方依赖；网络、文件、签名相关逻辑继续使用 Android / JDK 标准库，便于审计。
 - 修改 `AppStore` / `MainActivity` 的行为时，留意 `window.Android` 与 `window.__bridge.receive` 的桥接协议，
   以及 `js/app.js`、`js/editor.js`、`js/updater.js` 中的对应分支；长图导出还涉及 `export.js`、`export-ui.js`、

@@ -2,203 +2,176 @@
 
 # Quilldove
 
-**本地优先的 Android Markdown 读写工具**
+English · [简体中文](README.zh.md)
 
-把字写下来，让心静下来。
+**A local-first Markdown reader and writer for Android**
 
-[![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#下载与安装)
+Write it down. Let your mind settle.
+
+[![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#download-and-installation)
 [![Version](https://img.shields.io/badge/version-2.3.1-B54832)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-2F6D5A)](LICENSE)
-[![No account](https://img.shields.io/badge/account-not%20required-777777)](#隐私与权限)
+[![No account](https://img.shields.io/badge/account-not%20required-777777)](#privacy-and-permissions)
 
-[下载最新版](https://github.com/Oscolligraph/quilldove/releases/latest) ·
-[用户指南](docs/USER_GUIDE.md) ·
-[架构说明](docs/ARCHITECTURE.md) ·
-[隐私说明](docs/PRIVACY.md)
+[Download latest](https://github.com/Oscolligraph/quilldove/releases/latest) ·
+[User guide](docs/USER_GUIDE.md) ·
+[Architecture](docs/ARCHITECTURE.md) ·
+[Privacy](docs/PRIVACY.md)
 
 </div>
 
-![Quilldove 手机端书架与文档列表](docs/screenshots/android-drawer.png)
+![Quilldove bookshelf and document list on a phone](docs/screenshots/android-drawer.png)
 
-## 这是什么
+## What is Quilldove
 
-Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
-既能像阅读器一样安静地读，也能像轻量 Typora 一样直接写。没有账号、没有云同步、没有统计埋点；
-阅读、编辑、保存、本地图片与文件夹授权都只发生在设备上。
+Quilldove is a Markdown tool for Android phones and tablets: quiet enough to read with, yet direct enough to write with like a lightweight Typora. No account, no cloud sync, no analytics; reading, editing, saving, local images, and folder permissions all stay on your device.
 
-它从 1.0 的纯阅读器“墨笺”演进而来。2.0 更换了全新的名字与签名，并加入了所见即所得编辑、源码模式、
-本地写回和应用内检查更新；2.1 新增把整篇 Markdown 排成清晰 PNG 长图、在应用内直接导出保存的能力；
-2.2 进一步让长行内代码在版心内自动换行，把超过单张高度上限的长图按安全边界自动分成多张，并默认保存到系统相册；
-2.3 加入可编辑的 Word（`.docx`）与可搜索的 PDF 文档导出（均为 A4 纵向），并修复“跟随系统”外观不随系统深浅变化的问题；
-2.3.1 新增中英双语界面，默认简体中文，可在设置中即时切换为 English。
+It grew out of the 1.0 read-only app "Mojian" (墨笺). Version 2.0 introduced a new name and signing key and added WYSIWYG editing, source mode, local write-back, and in-app update checks. Version 2.1 added long-image PNG export of a whole Markdown document without leaving the app. Version 2.2 made long inline code wrap inside the text column, split long images into multiple images at safe boundaries when they exceeded the per-image height limit, and saved them to the system gallery by default. Version 2.3 added editable Word (`.docx`) and searchable PDF export, both A4 portrait, and fixed "Follow system" appearance not following changes to the system light/dark mode. Version 2.3.1 adds a bilingual Chinese/English interface, defaulting to Simplified Chinese and switchable to English in Settings immediately.
 
-## 特性
+## Features
 
-- **两种编辑模式**：所见即所得富文本与 Markdown 源码模式，一键切换；支持标题、粗体、斜体、删除线、
-  行内代码、链接、引用、无序 / 有序 / 任务列表、表格、分割线、撤销 / 重做。
-- **完整的渲染链路**：GitHub 风格表格、任务列表、脚注、链接、代码高亮、KaTeX 数学公式、Mermaid 图表（含全屏与缩放）。
-- **本地优先的文件体验**：通过系统文件选择器打开单个文件或授权整个文件夹；新建草稿、另存为、写回本地文档。
-  文件夹模式下自动列出子目录中的 Markdown 文档，并按相对路径加载本地图片。
-- **阅读工具**：目录大纲、正文内搜索与命中跳转、图片灯箱、阅读进度、快速回到顶部。
-- **PNG 长图导出**：阅读页更多菜单（`…`）→「导出文档」→「长图 PNG」。按最终 1080 px 宽度重新排版（正文 38 px、代码 32 px），
-  可选「纸白高清」或沿用当前深浅外观，图表、公式、表格、代码、脚注与本地图片一并保留。
-  超长行内代码自动换行且保持字色、底色、圆角、字体和字号；单张上限 1080 × 30000 px，超过时在完整文字行之间或表格行、公式、图表、
-  图片等不可分割内容之外自动拆成多张（单次最多 20 张），不会切开文字或缩小字号。Android 10+ 默认直接存入系统相册的 `Pictures/Quilldove`；
-  Android 8/9 单张仍通过系统保存选择器另存。整篇离线生成、不修改原稿，排版溢出或无法安全分页会明确提示。
-- **Word / PDF 文档导出**：阅读页 `…` →「导出文档」，可选「长图 PNG」「Word」或「PDF」。Word 与 PDF 都是 A4 纵向（210 × 297 mm），
-  上下 2.54 cm、左右 3.18 cm 页边距，正文五号 10.5 pt 宋体（西文 Times New Roman）、1.5 倍行距，标题黑体加粗；
-  始终白底黑字、采用常规文档配色，不受应用当前深浅主题影响。Word 可直接编辑（标题带大纲级别，表格、图片、Mermaid、
-  任务清单与链接一并保留，常见数学公式转为可编辑的 Word 公式，暂不支持的保留 TeX 文本）；PDF 由 Chromium 在本地打印生成，
-  文字可选可搜，保留外部链接与脚注跳转（中文以 Type3 字形子集嵌入）。Android 10+ 保存到 `Download/Quilldove`，重名自动编号；
-  Android 8/9 走系统保存对话框。整篇本地生成、不修改原稿。
-- **克制的个性**：浅色 / 深色 / 跟随系统（跟随系统会随系统深浅变化即时切换，手动选择浅色或深色时不受系统影响）；六套预设主题色，还可通过色相、饱和度、明度或 HEX 自定义主题色；
-  正文字号 14–24 px；宋体 / 黑体两种正文风格。设置立即生效并自动保存。
-- **中英双语界面**：在阅读设置 →「界面语言」中选择简体中文（默认）或 English，界面立即切换并记住选择。
-  首页、阅读、编辑、设置、导出与更新等应用自有界面文案及提示随语言切换；你的文档标题、正文、输入内容、文件名和文件夹名不会被翻译。
-  系统文件选择器等平台界面文案仍由 Android 系统决定。
-- **没有网络也能用**：除“检查更新”外，应用不会发起网络请求；WebView 层禁止加载外部脚本、样式、图片和字体。
-- **应用内更新**：手动或启动时检查 GitHub Releases，展示更新说明、下载安装包，安装前校验应用归属、版本号和签名证书。
-- **为平板和手机都做了适配**：横屏、平板宽屏自动切换为侧边栏布局，手机使用抽屉与底部弹层。
+- **Two editing modes**: WYSIWYG rich text and Markdown source mode, one click apart. Supports headings, bold, italic, strikethrough, inline code, links, blockquotes, unordered / ordered / task lists, tables, horizontal rules, undo, and redo.
+- **A complete rendering pipeline**: GitHub-style tables, task lists, footnotes, links, syntax-highlighted code, KaTeX math, and Mermaid diagrams (including fullscreen and zoom).
+- **Local-first file handling**: open a single file or grant access to a whole folder through the system file picker; create drafts, save as, and write back to local documents. Folder mode lists Markdown documents in subdirectories and loads local images by relative path.
+- **Reading tools**: outline, in-document search with jump to matches, image lightbox, reading progress, and a quick return to top.
+- **Long-image PNG export**: reader's More menu (`…`) → "Export document" → "Long PNG". Re-layout at a final width of 1080 px (body 38 px, code 32 px), choosing "Paper white HD" or the current light/dark look; diagrams, math, tables, code, footnotes, and local images are all preserved. Long inline code wraps while keeping its text color, background, corners, typeface, and size. The per-image limit is 1080 × 30000 px; when exceeded, pages split between complete text lines or outside indivisible content such as table rows, math, diagrams, and images (up to 20 images per export), without cutting text or shrinking text. On Android 10+, images go directly to the system gallery at `Pictures/Quilldove`; on Android 8/9, a single image is saved through the system save picker. Everything is generated offline without changing the original document; layout overflow or an inability to split safely produces a clear message.
+- **Word / PDF document export**: reader's `…` → "Export document", then choose "Long PNG", "Word", or "PDF". Word and PDF are both A4 portrait (210 × 297 mm), with 2.54 cm top/bottom and 3.18 cm left/right margins, 10.5 pt body text (Songti for Chinese, Times New Roman for Latin), 1.5 line spacing, and bold Heiti headings. They always use black on white with standard document colors, independent of the app's current light or dark theme. Word is editable: headings carry outline levels, tables, images, Mermaid, task lists, and links are preserved, common math formulas become editable Word equations, and unsupported formulas remain as TeX text. PDF is printed locally by Chromium: text is selectable and searchable, external links and footnote links remain, and Chinese text is embedded as Type3 glyph subsets. On Android 10+, files save to `Download/Quilldove` with automatic numbering on name collisions; on Android 8/9, the system save dialog is used. Everything is generated locally without changing the original document.
+- **Restrained personalization**: Light / Dark / Follow system (Follow system responds immediately to the system light/dark mode; manual Light or Dark ignores it); six preset accent colors plus a custom accent via hue, saturation, brightness, or HEX; body text sizes 14–24 px; and two body styles, Songti or Heiti. Settings apply immediately and save automatically.
+- **Bilingual Chinese/English interface**: in Reading settings → "Language", choose 简体中文 (default) or English. The interface switches immediately and remembers the choice. App-owned interface text and notifications in the bookshelf, reader, editor, settings, export, and update flows follow the language; your document titles, body text, input, file names, and folder names are never translated. Platform UI such as the system file picker and installer permission sheets still follows Android.
+- **Works without a network**: apart from "Check for updates", the app makes no network requests; the WebView layer is blocked from loading external scripts, stylesheets, images, and fonts.
+- **In-app updates**: checks GitHub Releases manually or on launch, shows release notes, downloads the APK, and verifies application identity, version code, and signing certificate before invoking the installer.
+- **Adapted for both tablets and phones**: landscape and large tablet widths automatically switch to a sidebar layout; phones use a drawer and bottom sheets.
 
-## 界面预览
+## Interface preview
 
-| 阅读（浅色） | 阅读（深色） |
+| Reading (light) | Reading (dark) |
 | --- | --- |
-| ![浅色阅读视图](docs/screenshots/reader-light-top.png) | ![深色 Mermaid 图表](docs/screenshots/reader-dark-diagram.png) |
+| ![Light reading view](docs/screenshots/reader-light-top.png) | ![Mermaid diagram in dark mode](docs/screenshots/reader-dark-diagram.png) |
 
-| 所见即所得编辑 | 源码模式 |
+| WYSIWYG editing | Source mode |
 | --- | --- |
-| ![桌面所见即所得编辑器](docs/screenshots/editor-rich-light.png) | ![桌面 Markdown 源码模式](docs/screenshots/editor-source-light.png) |
+| ![Desktop WYSIWYG editor](docs/screenshots/editor-rich-light.png) | ![Desktop Markdown source mode](docs/screenshots/editor-source-light.png) |
 
-| 手机原生阅读 | 手机原生编辑器 | 更新弹窗 |
-| --- | --- | --- |
-| ![Android 原生阅读](docs/screenshots/android-reader.png) | ![Android 原生编辑器](docs/screenshots/editor-mobile.png) | ![更新面板](docs/screenshots/update-available.png) |
-
-> 说明：`update-available.png` 使用测试桥接展示更新流程的 UI，图中版本不一定对应当前可下载版本；当前公开 Release 版本为
-> v2.3.1，是否可更新取决于仓库是否已发布更高版本的 Release。截图中的书目、文本均为演示内容。
-
-## 下载与安装
-
-正式版 APK 仅通过 **GitHub Releases** 分发：<https://github.com/Oscolligraph/quilldove/releases/latest>。
-仓库不提交 APK；下载后可用 [`release/SHA256SUMS.txt`](release/SHA256SUMS.txt) 核对当前版本的 SHA-256。若 Releases 中暂时没有正式版，可从下文「从源码构建」自行构建。
-
-安装步骤：
-
-1. 把 APK 传到 Android 手机或平板（数据线、网盘、局域网传输均可），在文件管理器里点开并允许“安装未知应用”。
-2. 需要 **Android 8.0（API 26）或更高版本**。应用无原生依赖，手机与平板共用同一个包。
-3. **从墨笺 1.x 升级**：1.x 的签名文件已在早期清理中丢失，2.0 使用了一把全新的发布密钥，无法覆盖安装旧签名包。
-   请先备份微信 / 文件管理器中的文稿，卸载“墨笺”后再安装 Quilldove；重新授权一次文件夹即可。
-4. **从 Quilldove 2.0.0 起**：后续版本只要继续使用同一把发布密钥，就可以在应用内直接升级并保留本地文档、文件夹授权和设置。
-
-更细的安装、文件授权和常见问题见 [用户指南](docs/USER_GUIDE.md)。
-
-## 快速上手
-
-1. **直接读**：首页 →「打开文件」选择一个 `.md / .markdown / .mdown / .mkd` 文件。
-2. **读得更好**：在文件夹模式下打开文档，文中的相对路径图片会自动显示；右上角可打开目录、搜索、切换外观。
-3. **新建 / 编辑**：首页「新建 Markdown 文档」→ 直接输入 → 右上角「保存」→ 选择保存位置与文件名。
-   打开已授权文件夹中的文档后，编辑并保存会直接写回原文件。
-4. **换主题**：右上角 `Aa` → 外观（浅色 / 深色 / 跟随系统）、主题色、字号、字体，所有更改实时生效并保存。
-5. **切换界面语言**：右上角 `Aa` →「界面语言」选择「简体中文」或「English」。切换立即生效并自动保存，下次启动继续沿用。
-6. **检查更新**：侧边栏 / 抽屉底部「检查更新」。
-7. **导出文档**：阅读页右上角 `…` →「导出文档」，选择长图 PNG、Word 或 PDF。长图可选纸白或当前外观，Android 10+ 直接保存到系统相册 `Pictures/Quilldove`，超长文档自动分成按序号命名的多张；Word / PDF 固定 A4 白底黑字，Android 10+ 保存到 `Download/Quilldove`，重名自动编号。Android 8/9 走系统保存选择器。
-
-想先看看效果，可以把 [`examples/welcome`](examples/welcome) 整个文件夹复制到手机，然后在 Quilldove 中「打开文件夹」，
-里面是一篇可读、可编辑、带封面图、公式、任务列表和 Mermaid 图表的欢迎文档。
-
-## 隐私与权限
-
-| 权限 | 用途 |
+| Native Android reading | Native Android editor | Update dialog |
 | --- | --- |
-| `INTERNET`、`ACCESS_NETWORK_STATE` | **仅**用于检查 GitHub Releases 与下载新版 APK；不加载远程资源，不上传内容 |
-| `REQUEST_INSTALL_PACKAGES` | 下载完成后交给 Android 系统安装器安装新版；首次会跳转系统授权页 |
+| ![Native Android reading](docs/screenshots/android-reader.png) | ![Native Android editor](docs/screenshots/editor-mobile.png) | ![Update panel](docs/screenshots/update-available.png) |
 
-- **不申请存储权限**。文件与文件夹通过 Android Storage Access Framework（SAF）授权，应用只读取你选择的文件或目录。
-- **长图导出全程在设备上完成**：临时 PNG 只写入应用私有缓存；Android 10+ 通过系统 MediaStore 写入相册 `Pictures/Quilldove`，不新增存储权限；Android 8/9 由你通过系统保存选择器指定位置。不会上传文档或图片。
-- **Word / PDF 导出全程在设备上完成**：使用隔离的本地页面重新排版，临时文件只写入应用私有缓存；Android 10+ 通过系统 MediaStore 写入 `Download/Quilldove`，不新增存储权限。不会上传文档或图片。
-- 设置、最近打开记录与文件夹授权都保存在本机；文稿本体保留在你选择的位置，不做云端同步或遥测。
-- 自动检查更新默认开启，可在更新面板中关闭；关闭后只在你手动点击“检查更新”时访问 GitHub。
-- 安装包只接受来自 `https://api.github.com/repos/Oscolligraph/quilldove/releases/latest` 的官方 Release 资产，
-  校验包名、versionCode 与签名证书后才会调起安装器。详见 [隐私说明](docs/PRIVACY.md)。
+> Note: `update-available.png` uses a test bridge to show the update-flow UI, so the version shown in the image is not necessarily the version currently available for download. The current public Release is v2.3.1; whether an update is offered depends on whether the repository has published a newer Release. All book titles and text in the screenshots are demo content.
 
-## 项目结构
+## Download and installation
+
+Official APKs are distributed only through **GitHub Releases**: <https://github.com/Oscolligraph/quilldove/releases/latest>. The repository does not commit APK files. After downloading, verify the SHA-256 of the current version with [`release/SHA256SUMS.txt`](release/SHA256SUMS.txt). If Releases does not yet contain an official build, you can build from source as described under "Building from source" below.
+
+Installation steps:
+
+1. Transfer the APK to an Android phone or tablet (USB cable, file hosting, or local network), open it in a file manager, and allow "Install unknown apps" when prompted.
+2. Requires **Android 8.0 (API 26) or later**. The app has no native dependencies and uses one package for phones and tablets.
+3. **Upgrading from Mojian 1.x**: the 1.x signing key was lost during earlier cleanup, and 2.0 uses a brand-new release key, so it cannot be installed over an old-signed package. Back up your drafts from WeChat or the file manager, uninstall "Mojian", then install Quilldove and reauthorize your folder once.
+4. **From Quilldove 2.0.0 onward**: as long as the same release key continues to be used, newer versions can be installed in-app directly and keep local documents, folder grants, and settings.
+
+See the [user guide](docs/USER_GUIDE.md) for more on installation, file permissions, and troubleshooting.
+
+## Quick start
+
+1. **Just read**: Home → "Open file" and choose a `.md / .markdown / .mdown / .mkd` file.
+2. **Read better**: in folder mode, relative-path images appear automatically; the top-right controls open the outline, search, and appearance.
+3. **Create / edit**: Home → "New Markdown document" → start writing → "Save" at the top right → choose a location and file name. Editing and saving a document in an authorized folder writes directly back to the original file.
+4. **Change the theme**: top-right `Aa` → Appearance (Light / Dark / Follow system), accent color, text size, and typeface; every change applies and saves immediately.
+5. **Change the interface language**: top-right `Aa` → "Language", then choose 简体中文 or English. The change is immediate and saved automatically for the next launch.
+6. **Check for updates**: "Check for updates" at the bottom of the sidebar or drawer.
+7. **Export a document**: reader's top-right `…` → "Export document", then choose Long PNG, Word, or PDF. Long images can use paper white or the current look; Android 10+ saves them directly to the system gallery at `Pictures/Quilldove`, and long documents are split into numbered images. Word / PDF use fixed A4 black-on-white layout and save to `Download/Quilldove` on Android 10+ with automatic numbering on collisions; Android 8/9 uses the system save picker.
+
+To preview it first, copy the whole [`examples/welcome`](examples/welcome) folder to your phone and choose "Open folder" in Quilldove. It contains a readable, editable welcome document with a cover image, math, a task list, and a Mermaid diagram.
+
+## Privacy and permissions
+
+| Permission | Purpose |
+| --- | --- |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | **Only** for checking GitHub Releases and downloading new APKs; no remote resources are loaded and no content is uploaded |
+| `REQUEST_INSTALL_PACKAGES` | Hands a downloaded APK to the Android system installer; first use opens the system permission screen |
+
+- **No storage permissions are requested.** Files and folders are accessed through the Android Storage Access Framework (SAF); the app reads only the files or directories you choose.
+- **Long-image export happens entirely on-device**: temporary PNGs go only to the app's private cache; Android 10+ writes to `Pictures/Quilldove` through the system MediaStore with no added storage permission; Android 8/9 asks you to choose a location with the system save picker. Documents and images are never uploaded.
+- **Word / PDF export happens entirely on-device**: isolated local pages handle layout, and temporary files stay in the app's private cache; Android 10+ writes to `Download/Quilldove` through the system MediaStore with no added storage permission. Documents and images are never uploaded.
+- Settings, recent documents, and folder grants are stored on this device; document files stay wherever you choose, with no cloud sync or telemetry.
+- Automatic update checks are on by default and can be turned off in the update panel; once disabled, GitHub is contacted only when you manually tap "Check for updates".
+- The installer accepts only official Release assets from `https://api.github.com/repos/Oscolligraph/quilldove/releases/latest`. It verifies package name, version code, and signing certificate before invoking the installer. See the [privacy policy](docs/PRIVACY.md) for details.
+
+## Project structure
 
 ```text
-Quilldove开源发布包/
-├── README.md                     # 你正在读的文件
+quilldove/
+├── README.md                     # English README (this file)
+├── README.zh.md                  # Chinese README
 ├── LICENSE                       # MIT
-├── CHANGELOG.md                  # 版本变更记录
-├── VERSION                       # 当前版本号（2.3.1）
+├── CHANGELOG.md                  # Version history
+├── VERSION                       # Current version (2.3.1)
 ├── app/src/main/
 │   ├── AndroidManifest.xml
-│   ├── assets/www/               # 原生 HTML/CSS/JS 界面与打包好的离线依赖、字体
+│   ├── assets/www/               # Native HTML/CSS/JS UI, bundled offline dependencies and fonts
 │   │   ├── index.html
-│   │   ├── export.html           # 长图导出专用离线排版页
-│   │   ├── doc-export.html       # Word / PDF 导出专用离线排版与打印页
+│   │   ├── export.html           # Offline layout page for long-image export
+│   │   ├── doc-export.html       # Offline layout and print page for Word / PDF export
 │   │   ├── css/{app,markdown,editor,kaTeX,export,doc-export}.css
 │   │   ├── js/{app,editor,updater,render-core,export,export-ui,doc-export,docx-writer,math-omml}.js
-│   │   ├── js/i18n.js 与 i18n-*.js   # 中英界面文案运行时与各模块英语词典
+│   │   ├── js/i18n.js and i18n-*.js   # Bilingual UI runtime and per-module English dictionaries
 │   │   ├── js/{vendor,mermaid.min}.js
 │   │   └── fonts/, css/fonts/
 │   ├── java/io/github/oscolligraph/quilldove/
-│   │   ├── MainActivity.java     # WebView 宿主、SAF 选择器、返回键与系统栏
-│   │   ├── AppStore.java         # 设置、最近记录、目录扫描、读写与文本解码
-│   │   ├── AppText.java          # 原生界面文案中英词典与格式化
-│   │   ├── DocumentExportText.java # Word / PDF 导出页面占位文案词典
-│   │   ├── UpdateManager.java    # GitHub Releases 检查、下载与签名/版本校验
-│   │   ├── ExportManager.java    # 独立导出 WebView、分页与切片取像素、相册保存（旧系统回退 SAF）与生命周期
-│   │   ├── DocumentExportManager.java # 独立文档导出 WebView、DOCX 构建、PDF 打印与保存
-│   │   ├── PngStreamEncoder.java # 不持有整张长图的分块 RGB PNG 流式编码器
-│   │   ├── PngValidator.java     # 导出 PNG 的独立结构与尺寸校验
+│   │   ├── MainActivity.java     # WebView host, SAF pickers, back handling, and system bars
+│   │   ├── AppStore.java         # Settings, recents, directory scanning, reads/writes, and text decoding
+│   │   ├── AppText.java          # Native UI text dictionaries (Chinese and English) and formatting
+│   │   ├── DocumentExportText.java # Text dictionary for Word / PDF export pages
+│   │   ├── UpdateManager.java    # GitHub Releases checks, downloads, signature/version verification
+│   │   ├── ExportManager.java    # Dedicated export WebView, pagination, pixel slicing, gallery saving (SAF fallback on old systems), lifecycle
+│   │   ├── DocumentExportManager.java # Dedicated document-export WebView, DOCX builder, PDF printing and saving
+│   │   ├── PngStreamEncoder.java # Chunked RGB PNG streaming encoder that avoids holding a whole long image in memory
+│   │   ├── PngValidator.java     # Independent structure and dimension validation for exported PNGs
 │   │   └── UpdateFileProvider.java
 │   ├── java/android/print/
-│   │   └── DocExportPrintCallbacks.java # Android 打印回调的兼容封装
-│   └── res/                      # 图标、主题、字符串
+│   │   └── DocExportPrintCallbacks.java # Compatibility wrapper for Android print callbacks
+│   └── res/                      # Icons, themes, strings
 ├── scripts/
-│   ├── build-apk.sh              # 不依赖 Gradle 的可复现 APK 构建脚本
+│   ├── build-apk.sh              # Reproducible APK build script that does not need Gradle
 │   └── add_dex.py
-├── tests/                        # Playwright 冒烟测试（模拟原生桥接）
-├── examples/welcome/             # 可直接打开 / 编辑的示例文档
-├── docs/                         # 用户指南、架构说明、隐私说明、界面截图
-├── release/                      # 版本校验值（APK 通过 Releases 分发）
-└── .github/                      # CI 工作流、Issue / PR 模板
+├── tests/                        # Playwright smoke tests (with simulated Android bridge)
+├── examples/welcome/             # Sample document ready to open / edit
+├── docs/                         # User guide, architecture, privacy policy, screenshots
+├── release/                      # Version checksums (APK distributed through Releases)
+└── .github/                      # CI workflows, issue / PR templates
 ```
 
-更详细的模块、桥接协议与安全边界见 [架构说明](docs/ARCHITECTURE.md)。
+For modules, bridge protocols, and security boundaries in detail, see the [architecture document](docs/ARCHITECTURE.md).
 
-## 从源码构建
+## Building from source
 
-项目**不使用 Gradle**，而是直接调用 Android SDK 的 `aapt2`、`javac`、`d8`、`zipalign`、`apksigner` 完成构建，
-因此不需要 Android Studio，也不需要下载庞大的 Gradle 依赖。既可在本地复现官方包，也可用于 CI。
+The project **does not use Gradle**. It directly calls the Android SDK tools `aapt2`, `javac`, `d8`, `zipalign`, and `apksigner`, so neither Android Studio nor a large Gradle dependency download is needed. You can reproduce the official build locally or in CI.
 
-需要：
+Requirements:
 
 - JDK 17
-- Android SDK：`platforms;android-35` 与 `build-tools;35.0.0`
-- Python 3（仅用标准库）
-- Bash（Linux / macOS；Windows 使用 Git Bash 或 WSL）
+- Android SDK: `platforms;android-35` and `build-tools;35.0.0`
+- Python 3 (standard library only)
+- Bash (Linux / macOS; use Git Bash or WSL on Windows)
 
 ```bash
-# 无签名构建（输出 release/Quilldove-v2.3.1-unsigned.apk，仅供检查）
+# Unsigned build (output: release/Quilldove-v2.3.1-unsigned.apk, for inspection only)
 export ANDROID_HOME="$HOME/Android/Sdk"
 export JAVA_HOME=/path/to/jdk-17
 bash scripts/build-apk.sh
 
-# 用发布密钥签名（输出 release/Quilldove-v2.3.1.apk）
+# Build signed with the release key (output: release/Quilldove-v2.3.1.apk)
 export QUILLDOVE_KEYSTORE=/secure/path/quilldove-release.p12
-export QUILLDOVE_KS_PASS_FILE=/secure/path/keystore-pass.txt   # 只有密码的文本文件
-export QUILLDOVE_KEY_ALIAS=quilldove                           # 默认值，可省略
+export QUILLDOVE_KS_PASS_FILE=/secure/path/keystore-pass.txt   # text file containing only the password
+export QUILLDOVE_KEY_ALIAS=quilldove                           # default, can be omitted
 bash scripts/build-apk.sh
 ```
 
-Windows 上如果仓库路径包含中文，请额外把 `BUILD_DIR` 指向一个英文短路径（例如 `C:/Temp/quilldove-build`），
-并在 Git Bash 中执行。`scripts/build-apk.sh` 支持通过 `VERSION` / `VERSION_CODE` 覆盖版本号；默认从根目录的
-[`VERSION`](VERSION) 读取。
+On Windows, if the repository path contains non-ASCII characters, point `BUILD_DIR` at a short ASCII path (for example `C:/Temp/quilldove-build`) and run the script in Git Bash. `scripts/build-apk.sh` accepts version overrides through `VERSION` / `VERSION_CODE`; by default it reads [`VERSION`](VERSION) from the repository root.
 
-在本地构建时请妥善保管签名密钥，不要把它或密码提交到仓库。不想在本地配置环境，也可以把仓库推到 GitHub 后在 Actions 页面下载 CI 构建产物（CI 产物使用一次性测试密钥签名，
-**不能**用于覆盖用户已安装的正式版）。
+Keep the signing key and its password safe locally and never commit them to the repository. If you cannot configure a local toolchain, push the repository to GitHub and download the CI artifact from the Actions page (CI artifacts are signed with a one-time test key and **cannot** replace an officially installed release).
 
-## 测试
+## Testing
 
 ```bash
 cd tests
@@ -206,42 +179,27 @@ npm ci
 npm test
 ```
 
-`tests/smoke.mjs` 会启动一个本地静态服务器与无头系统浏览器（自动寻找 Edge / Chrome；也可用 `BROWSER_PATH` 指定），
-通过模拟的 Android 桥接跑完 29 项桌面 + 手机视口检查：阅读渲染、任务 / 公式 / Mermaid 往返、搜索、目录、主题、
-更新面板状态机、未保存提示、另存为、失败重试、移动端无横向溢出，以及长图导出的固定宽度、短文档高度、预检提示、
-溢出拒绝、长行内代码换行、按安全边界自动分页、超限 / 超页数拒绝与相册保存结果等。截图输出到 `tests/artifacts/`。
+`tests/smoke.mjs` starts a local static server and a headless system browser (it looks for Edge / Chrome automatically; you can also set `BROWSER_PATH`) and runs 29 desktop + phone viewport checks through a simulated Android bridge: reading rendering, task / math / Mermaid round trips, search, outline, themes, the update-panel state machine, unsaved prompts, Save As, retry on failure, no horizontal overflow on mobile, and fixed-width long-image export, short-document height, preflight notices, overflow rejection, long inline-code wrapping, automatic splitting at safe boundaries, limit / page-count rejection, and gallery-save results. Screenshots go to `tests/artifacts/`.
 
-`tests/i18n-smoke.mjs` 另外覆盖 8 组中英双语流程：默认中文、设置即时切换与持久化、重载后继承、切换时保留搜索 / 目录 / 滚动位置、
-用户内容不译、编辑器与导出面板英文文案、导出页及文档导出页的语言快照和回退。`npm test` 会依次运行原有与新增的浏览器测试。
+`tests/i18n-smoke.mjs` adds 8 bilingual Chinese/English flows: Chinese by default, instant switching in settings and persistence, inheritance after reload, preserving search / outline / scroll position during a switch, untranslated user content, English editor and export-panel text, and language snapshots and fallback for export pages and document-export pages. `npm test` runs both the original and new browser test suites in sequence.
 
-2.3 的 Word / PDF 导出与系统主题联动另由仓库外的验收脚本覆盖：浏览器内检查 DOCX 结构、OMML 公式、样式与
-PDF 的 A4 页面、分页、文字搜索和链接；Microsoft Word 16.0 打开原生导出的 DOCX 无修复提示；PyMuPDF 渲染检查
-PDF 页数、A4 页面与内容；Android 15 手机模拟器（1080 × 2400）完成 Word / PDF 端到端导出、重名自动编号、
-取消 / 切后台 / 旋转清理，以及跟随系统在启动、前后台切换、系统深浅切换下的更新。
+Word / PDF export and system-theme integration from 2.3 are additionally covered by acceptance scripts outside the repository: browser checks for DOCX structure, OMML math, styles, and PDF A4 pages, pagination, text search, and links; Microsoft Word 16.0 opened natively exported DOCX files with no repair prompt; PyMuPDF rendering checked PDF page count, A4 pages, and content; an Android 15 phone emulator (1080 × 2400) completed Word / PDF end-to-end export, duplicate-name auto-numbering, cancel / background / rotation cleanup, and Follow system updates at launch, while switching foreground/background, and when the system light/dark mode changes.
 
-原生层在 Android 15 手机（1080×2400）与平板（2560×1600）模拟器上做过手工验证，包括：SAF 打开 / 保存文件、
-本地图片与 Mermaid 渲染、深浅主题、自定义 HEX 主题色、应用强制停止后设置与文件夹授权保留、旋转屏、
-系统返回键链路、分享文本 Intent、原生新建 → 保存 → 再次编辑写回、更新面板访问 GitHub API。
-2.1 的导出在 Android 15 手机模拟器上验证了纸白 / 深色长图、预检确认、取消 / 切后台清理与近上限单张长图；
-2.2 又在同一模拟器上验证了长行内代码换行、43 节文档自动生成 1080 × 16151 / 1080 × 15950 两张图并直接进入相册
-`Pictures/Quilldove`、短文档单张、深色外观，以及分页 / 切后台 / 旋转取消和临时文件清理。
-2.3 在同一 Android 15 模拟器上验证了 Word / PDF 文档导出、重名自动编号、取消 / 切后台 / 旋转清理，
-以及“跟随系统”在冷启动、系统深浅切换与后台恢复时的联动；小米 / MIUI 真机尚未逐一验证。
-这里没有声称经过所有厂商真机的测试；不同系统对 SAF、状态栏和安装授权的具体表现可能略有差异。
+The native layer received manual validation on Android 15 phone (1080×2400) and tablet (2560×1600) emulators, covering SAF file open / save, local images and Mermaid rendering, light/dark themes, custom HEX accent color, settings and folder grants surviving a force-stop, rotation, the system back-button chain, shared-text intents, native create → save → edit-write-back, and update-panel access to the GitHub API. The 2.1 export was validated on an Android 15 phone emulator for paper-white / dark long images, preflight confirmation, cancel / background cleanup, and a near-limit single image. The 2.2 work was validated on the same emulator for long inline-code wrapping, a 43-section document automatically producing two 1080 × 16151 / 1080 × 15950 images directly into the gallery at `Pictures/Quilldove`, single short images, dark appearance, and pagination / background / rotation cancellation with temporary-file cleanup. Version 2.3 was validated on the same Android 15 emulator for Word / PDF export, collision auto-numbering, cancel / background / rotation cleanup, and Follow system behavior during cold start, system theme changes, and returning from the background. Xiaomi / MIUI physical devices have not been individually verified.
 
-## 技术栈与致谢
+This is not a claim of testing every vendor's hardware; how SAF, status bars, and installation authorization behave may vary slightly across systems.
 
-- Android 原生：Java、WebView、Storage Access Framework、原生 HTTPS 下载实现（`HttpURLConnection`）
-- Web 界面：原生 HTML / CSS / JavaScript；自研轻量 `contenteditable` 富文本内核与 Markdown 双向转换；
-  渲染基于 markdown-it、highlight.js、KaTeX、Mermaid、DOMPurify；Word 导出使用自研 DOCX 写入器与 MathML→OMML 转换，
-  PDF 导出使用 WebView 的 Chromium 打印
-- 字体：随包附带的开源中文字体与等宽字体（见 THIRD_PARTY_NOTICES.md）
-- 完整第三方组件与许可证说明：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+## Tech stack and acknowledgements
 
-## 贡献与安全
+- Android native: Java, WebView, Storage Access Framework, native HTTPS download implementation (`HttpURLConnection`)
+- Web UI: native HTML / CSS / JavaScript; a lightweight in-house `contenteditable` rich-text core with two-way Markdown conversion; rendering is based on markdown-it, highlight.js, KaTeX, Mermaid, and DOMPurify; Word export uses an in-house DOCX writer and MathML→OMML conversion, and PDF export uses WebView's Chromium printing
+- Fonts: bundled open-source Chinese fonts and monospace fonts (see THIRD_PARTY_NOTICES.md)
+- Full third-party components and licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
-欢迎提交 Issue 和 Pull Request，请先阅读 [贡献指南](CONTRIBUTING.md)。安全相关问题请按 [安全策略](SECURITY.md) 私下报告。
+## Contributing and security
 
-## 许可证
+Issues and pull requests are welcome; please read the [contributing guide](CONTRIBUTING.md) first. For security issues, report privately according to the [security policy](SECURITY.md).
+
+## License
 
 [MIT License](LICENSE) © 2026 Oscolligraph
