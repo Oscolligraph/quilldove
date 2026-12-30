@@ -43,7 +43,7 @@ It grew out of the 1.0 read-only app "Mojian" (墨笺). Version 2.0 introduced a
 - **Local nickname and avatar**: click the profile card at the bottom of the sidebar / drawer to set a nickname (up to 24 characters) and a local avatar (cropped square), or restore the default. Profile data stays on this device, is not uploaded, and is not tied to an account.
 - **In-app updates**: checks GitHub Releases manually or on launch and shows release notes. Android verifies application identity, version code, signing certificate, and digest. Windows reads `Quilldove-Update.json` attached to the same Release, verifies size and SHA-256, and starts the installer only after user confirmation, without silent elevation.
 - **Adapted for both tablets and phones**: landscape and large tablet widths automatically switch to a sidebar layout; phones use a drawer and bottom sheets.
-- **Windows desktop app**: a WinForms + WebView2 shell that reuses the shared web UI, renderer, editor, bilingual interface, long-image PNG, Word, and PDF pipelines. It adds a persistent sidebar, resizable window, native file / folder pickers, default export folders and automatic collision numbering. Requires Windows 10 22H2 / Windows 11 x64; an installer and a portable ZIP are provided (currently unsigned).
+- **Windows desktop app**: a WinForms + WebView2 shell that reuses the shared web UI, renderer, editor, bilingual interface, long-image PNG, Word, and PDF pipelines. It adds a persistent sidebar, resizable window, native file / folder pickers, default export folders and automatic collision numbering. Requires Windows 10 22H2 / Windows 11 x64; an installer, a portable ZIP, and a companion standalone uninstaller are provided (currently unsigned).
 
 ## Interface preview
 
@@ -79,6 +79,7 @@ See the [user guide](docs/USER_GUIDE.md) for more on installation, file permissi
 - **Requirements**: Windows 10 22H2 (build 19045) or Windows 11, x64; Microsoft Edge WebView2 Runtime (normally present on Windows 10/11; the Evergreen Runtime is available from Microsoft).
 - **Installer**: `Quilldove-Setup-2.4.0-win-x64.exe`. Follow the wizard; a desktop shortcut is optional. The default install location is `%LOCALAPPDATA%\Programs\Quilldove`.
 - **Portable**: `Quilldove-2.4.0-win-x64-portable.zip`. Extract it, open the `Quilldove-2.4.0-win-x64-portable` folder and run `Quilldove.exe`; data lives in a `data\` folder beside the executable, so the whole directory can be moved.
+- **Uninstaller**: the installer keeps its Start Menu and Windows "Installed apps" entry, and the release assets also include the standalone `Quilldove-Uninstaller-2.4.0-win-x64.exe`. It locates an installed Quilldove copy, shows its version and location, and runs that copy's Inno uninstaller after confirmation (version remains 2.4.0). Uninstalling keeps your local profile, settings, recents, and documents. The portable edition needs no uninstaller: just delete its folder.
 - **Verification**: see [`release/windows/SHA256SUMS.txt`](release/windows/SHA256SUMS.txt) and [`release/windows/README.md`](release/windows/README.md). The installer is not commercially code-signed and may trigger a SmartScreen prompt on first launch.
 - See [`desktop/README.md`](desktop/README.md) for desktop build steps, data locations, the bridge contract, and known limits.
 

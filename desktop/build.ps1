@@ -4,6 +4,7 @@ param(
     [ValidateSet('Release', 'Debug')]
     [string]$Configuration = 'Release',
     [switch]$SkipInstaller,
+    [switch]$SkipUninstaller,
     [switch]$Portable
 )
 
@@ -13,6 +14,7 @@ if (-not $Version) {
     $Version = (Get-Content -LiteralPath (Join-Path $root 'VERSION') -Raw).Trim()
 }
 $project = Join-Path $root 'desktop\src\Quilldove.Desktop\Quilldove.Desktop.csproj'
+$uninstallerProject = Join-Path $root 'desktop\src\Quilldove.Uninstaller\Quilldove.Uninstaller.csproj'
 $outRoot = Join-Path $root 'desktop\out'
 $stage = Join-Path $outRoot 'stage\Quilldove'
 $release = Join-Path $outRoot 'release'
@@ -34,6 +36,27 @@ Write-Host "Publishing Quilldove Desktop $Version ($Configuration, win-x64, self
     -p:DebugType=none -p:DebugSymbols=false -p:GenerateDocumentationFile=false -o $stage
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
 Write-Host "Published to $stage"
+
+if (-not $SkipUninstaller) {
+    $uninstallerOut = Join-Path $outRoot 'uninstaller'
+    if (Test-Path -LiteralPath $uninstallerOut) {
+        Remove-Item -LiteralPath $uninstallerOut -Recurse -Force
+    }
+    New-Item -ItemType Directory -Path $uninstallerOut -Force | Out-Null
+    Write-Host "Publishing Quilldove Uninstaller $Version ($Configuration, win-x64, self-contained single file)..."
+    & dotnet publish $uninstallerProject -c $Configuration -r win-x64 --self-contained true `
+        "-p:Version=$Version" "-p:AssemblyVersion=$quad" "-p:FileVersion=$quad" "-p:InformationalVersion=$Version" `
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+        -p:DebugType=none -p:DebugSymbols=false -p:GenerateDocumentationFile=false -o $uninstallerOut
+    if ($LASTEXITCODE -ne 0) { throw "uninstaller dotnet publish failed with exit code $LASTEXITCODE" }
+    $uninstallerBuilt = Join-Path $uninstallerOut 'Quilldove.Uninstaller.exe'
+    if (-not (Test-Path -LiteralPath $uninstallerBuilt)) {
+        throw "Uninstaller executable was not produced at $uninstallerBuilt"
+    }
+    $uninstallerFinal = Join-Path $release "Quilldove-Uninstaller-$Version-win-x64.exe"
+    Copy-Item -LiteralPath $uninstallerBuilt -Destination $uninstallerFinal -Force
+    Write-Host "Uninstaller written to $uninstallerFinal"
+}
 
 if (-not $SkipInstaller) {
     $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source

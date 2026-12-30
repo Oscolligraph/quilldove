@@ -287,8 +287,8 @@ A：先确认文件不超过大小限制、文件夹授权可写、存储空间�
 - **系统要求**：Windows 10 22H2（build 19045）或 Windows 11，x64；需要 Microsoft Edge WebView2 Runtime（Win10/11 一般已预装，缺失时可从微软官网安装 Evergreen Runtime）。
 - **安装版**：运行 `Quilldove-Setup-2.4.0-win-x64.exe`，向导可选择安装目录与是否创建桌面快捷方式；默认当前用户安装，不需管理员权限。
 - **便携版**：解压 `Quilldove-2.4.0-win-x64-portable.zip` 后进入 `Quilldove-2.4.0-win-x64-portable` 文件夹运行 `Quilldove.exe`；设置、窗口位置、更新缓存与 WebView2 数据都写在同级 `data\`，移动或备份时连同目录一起处理。
-- **校验与未签名提示**：按 [`release/windows/SHA256SUMS.txt`](../release/windows/SHA256SUMS.txt) 核对 SHA-256；当前 Windows 安装包与程序未做商业代码签名，SmartScreen 可能提示“未知发布者”，请确认来源与哈希后再决定运行。
-- 安装版数据在 `%APPDATA%\Quilldove`（设置、书架库、最近记录）以及 `%LOCALAPPDATA%\Quilldove`（WebView2、日志、更新缓存）；卸载不会删除你的 Markdown 文档和图片。
+- **独立卸载程序**：`Quilldove-Uninstaller-2.4.0-win-x64.exe` 与安装版配套提供。双击后它会定位已安装的 Quilldove，确认版本、安装范围和路径，再由你点击“卸载 Quilldove”；随后调用该安装自带的 Inno 卸载器。安装版仍保留开始菜单和 Windows“已安装的应用”中的卸载入口。卸载只移除程序安装目录与卸载注册项，**不会删除**你的 Markdown 文档和图片，也保留 `%APPDATA%\Quilldove`（设置、书架库、最近记录、本地资料）与 `%LOCALAPPDATA%\Quilldove`（WebView2、日志、更新缓存）；如需彻底清理这些数据，请在卸载后手动删除这两个目录。便携版无需卸载，直接删除解压目录即可（如曾运行过，可一并删除同目录下的 `data\`）。
+- **校验与未签名提示**：按 [`release/windows/SHA256SUMS.txt`](../release/windows/SHA256SUMS.txt) 核对 SHA-256；当前 Windows 安装包、程序与独立卸载程序未做商业代码签名，SmartScreen 可能提示“未知发布者”，请确认来源与哈希后再决定运行。独立卸载程序的 `--silent` 供脚本调用：0 成功、2 未检测到安装、3 卸载失败、4 存在多份安装需交互选择、1 参数或启动错误。
 
 ### 使用差异
 

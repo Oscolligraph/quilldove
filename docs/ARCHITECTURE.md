@@ -309,7 +309,9 @@ Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentD
 - 更新：`UpdateService` 直接访问 `https://api.github.com/repos/Oscolligraph/quilldove/releases?per_page=30`，过滤草稿/预发布并选择语义版本最高的正式 Release；
   只读取该 Release 的 `Quilldove-Update.json`（schema=1，必需 `version`、`installer.name/size/sha256`、`notes`），安装包必须指向同一 Release 附件、`browser_download_url` 为 HTTPS 且主机在白名单内；下载限制 400 MiB，落盘后校验大小与 SHA-256，用户确认后启动安装器并退出，不静默提权；便携版只检查不自动替换。
   仅在进程环境变量 `QUILLDOVE_UPDATE_TEST` 设置为 1 时使用本地测试清单基址，正式发布不带该变量。`HKCU` 的 `Software\Quilldove\Desktop` 只保存卸载注册项，不写系统级注册表。
-- 构建与安装：`desktop/build.ps1` 调用 `dotnet publish` 生成自包含 win-x64 目录，若找到 Inno Setup 6 的 `ISCC.exe` 则编译 `installer/Quilldove.iss`；
-  安装器最低 Windows 10 22H2（19045），支持当前用户安装、开始菜单与可选桌面快捷方式，卸载项在 HKCU；便携版 ZIP 由 `portable.flag` 启用。Windows 可执行文件与安装包当前未签名。
+- 构建与安装：`desktop/build.ps1` 调用 `dotnet publish` 生成自包含 win-x64 目录，并把独立卸载程序发布到 `desktop/out/release/Quilldove-Uninstaller-<version>-win-x64.exe`；若找到 Inno Setup 6 的 `ISCC.exe` 则编译 `installer/Quilldove.iss`；
+  安装器最低 Windows 10 22H2（19045），支持当前用户安装、开始菜单与可选桌面快捷方式，卸载项在 HKCU；便携版 ZIP 由 `portable.flag` 启用。Windows 可执行文件、安装包与独立卸载程序当前未签名。
+- 独立卸载程序：`desktop/src/Quilldove.Uninstaller` 是 .NET 10 WinForms 自包含 win-x64 单文件，不依赖应用运行中的文件。它扫描 HKCU/HKLM 的 64/32 位视图下 Quilldove 的 Inno 卸载注册项（AppId `{8C3D2B7E-5A4F-4E91-9D3A-6F0B7C2A1E45}_is1`），按名称前缀、发布者 `Oscolligraph`、安装目录与其中 `uninsNNN.exe` 校验后列出候选。
+  确认窗按系统 DPI 手动缩放并在 150% 缩放下验证；确认后以 `UseShellExecute` 调用安装目录内的 Inno 卸载器（`/SILENT /NORESTART`；`--silent` 用 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`），所有用户安装通过 UAC 提权。卸载不删除 `%APPDATA%\Quilldove`、`%LOCALAPPDATA%\Quilldove` 或用户文档；便携版不使用该程序。`--silent` 退出码：0 成功、2 无安装、3 卸载失败、4 多份安装需选择、1 参数或启动错误；正式发布时作为同 Release 的独立附件上传，不写入更新清单，版本号随应用保持 2.4.0。
 - Web 层桌面补充：`app.js`、`editor.js`、`export.js`、`doc-export.js` 仅在 `documentElement.dataset.desktop === 'true'` 时允许桌面单文件用父目录加载图片/相对链接，并适配对话框居中、导出文件名等；
   Android 原路径与桥接名称保持不变。`tests/profile-smoke.mjs` 提供 12 组资料界面检查；中文 / 英文 README 与 `desktop/README.md` 记录 Windows 构建、使用与已知边界。

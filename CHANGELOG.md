@@ -16,6 +16,13 @@
 - 桌面端应用内更新：扫描 GitHub Releases 中正式版本，读取同仓库 Release 附件 `Quilldove-Update.json`（版本、安装包大小与 SHA-256），
   用户确认后下载并校验，再启动安装程序；便携版只检查不自动替换。**Windows 安装包当前未做商业代码签名**，首次运行可能出现 SmartScreen 提示。
 
+### 新增：Windows 独立卸载程序
+
+- 新增 `Quilldove-Uninstaller-2.4.0-win-x64.exe`（随 Windows 发行资产提供，版本保持 2.4.0）：双击后自动定位已安装的 Quilldove，
+  展示版本、安装范围与安装位置，经用户确认后调用该安装对应的 Inno 卸载器；支持 `--silent` 静默调用。
+- 卸载只移除安装目录与卸载注册项，个人资料、昵称头像、设置、最近阅读、WebView2 数据与文档均保留；便携版直接删除解压目录即可。
+  开始菜单与 Windows“已安装的应用”中的原有卸载入口继续保留。独立卸载程序与主程序一样未做商业代码签名。
+
 ### 新增：本地昵称与头像（Android + Windows）
 
 - 侧栏 / 抽屉底部点击资料卡可设置本地昵称（最多 24 个字符，空白回退默认称呼）与头像（自选本地 PNG / JPG / WebP，方形裁切后保存）。
@@ -34,9 +41,11 @@
 - Web 自动化：`tests/smoke.mjs` 29 项、`tests/i18n-smoke.mjs` 8 组、新增 `tests/profile-smoke.mjs` 12 组，共 49 项全部通过。
 - Windows：真实 WebView2 验证首页 / 阅读 / 新建编辑与写回 / 长图 PNG（1080 × 3437 实图检查）/ Word / PDF / 本地图片 / 资料保存；
   安装版与便携版分别在真实窗口启动验证；安装、更新检查、下载与启动安装器链路通过本地受控测试清单验证。
+- Windows 独立卸载程序：150% DPI 下检查确认窗口布局；对 2.4.0 安装版静默卸载退出码 0，安装目录与 HKCU 卸载注册项移除，
+  `%APPDATA%\Quilldove` 与 `%LOCALAPPDATA%\Quilldove` 中的测试哨兵文件保留；无安装时返回 2，非法参数返回 1。
 - Android：签名构建 `Quilldove-v2.4.0.apk` 通过 `apksigner` 与 `aapt2` 检查；Android 15 x86_64 模拟器实测首页、资料设置与保存（本地昵称与头像即时生效）、
   更新面板访问 GitHub 返回“已是最新版本 v2.4.0”。
-- 同步更新中英文 README、桌面说明、`docs/USER_GUIDE.md`、`docs/ARCHITECTURE.md`、`docs/PRIVACY.md` 与发布校验清单。
+- 同步更新中英文 README、桌面说明、独立卸载程序说明、`docs/USER_GUIDE.md`、`docs/ARCHITECTURE.md`、`docs/PRIVACY.md` 与发布校验清单。
 
 ### 已知边界
 

@@ -1,4 +1,5 @@
 e2da94b6cc0932f82ea7915f10621ae5654880d30b2f6c20897f428ae20bafd0  Quilldove-Setup-2.4.0-win-x64.exe
 777699535a9ebd65facb327ab2de91900e9fcb72f7cea0a9af293a6ce3523a77  Quilldove-2.4.0-win-x64-portable.zip
+f20f5da5b5ee485bdf5025bfbdb26824eb23d7cfdb17c8515459ff1908edd29b  Quilldove-Uninstaller-2.4.0-win-x64.exe
 30e3e3737ee2cbbccc094d53f1c2641a0a4c53aebe679586ed2b1b9414afce74  Quilldove-Update.json
 f1cd33dba7ebf244ee8ffa9bba7ecf049a883e28ce9e8d7bfb1d5e23f1dcc444  ../Quilldove-v2.4.0.apk
