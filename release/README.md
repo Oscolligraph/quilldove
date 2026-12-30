@@ -2,11 +2,11 @@
 
 ## Quilldove v2.4.0（本地发行候选，尚未发布至 GitHub）
 
-- 状态：代码、安装包、独立卸载程序与清单已在本机就绪；**尚未推送、打标签或创建 GitHub Release**。公开最新版仍是 v2.3.1。
+- 状态：代码、安装包、独立卸载程序与清单已在本机就绪；Windows 图标重绘后，Windows 三件套与清单于 2026-12-31 重新构建并更新了大小与哈希（Android APK 未重建）。**尚未推送、打标签或创建 GitHub Release**。公开最新版仍是 v2.3.1。
 - Android APK：`Quilldove-v2.4.0.apk`，7,843,292 字节，SHA-256 `f1cd33dba7ebf244ee8ffa9bba7ecf049a883e28ce9e8d7bfb1d5e23f1dcc444`；`versionName 2.4.0`、`versionCode 20400`；v2+v3 签名，证书指纹与 2.3.1 相同。
-- Windows 安装版：`windows/Quilldove-Setup-2.4.0-win-x64.exe`，44,140,705 字节，SHA-256 `e2da94b6cc0932f82ea7915f10621ae5654880d30b2f6c20897f428ae20bafd0`；当前用户安装，无需管理员权限，未签名。
-- Windows 便携版：`windows/Quilldove-2.4.0-win-x64-portable.zip`，55,793,172 字节，SHA-256 `777699535a9ebd65facb327ab2de91900e9fcb72f7cea0a9af293a6ce3523a77`；解压后进入 `Quilldove-2.4.0-win-x64-portable` 文件夹运行，数据在同级 `data\`。
-- Windows 独立卸载程序：`windows/Quilldove-Uninstaller-2.4.0-win-x64.exe`，49,111,869 字节，SHA-256 `f20f5da5b5ee485bdf5025bfbdb26824eb23d7cfdb17c8515459ff1908edd29b`；配合安装版使用，可定位并确认卸载已安装的 Quilldove，保留用户资料与文档；便携版直接删除解压目录即可；未签名。
+- Windows 安装版：`windows/Quilldove-Setup-2.4.0-win-x64.exe`，44,248,669 字节，SHA-256 `2a0c6c68623e96c44d0f5f2a1800daef708f2f5761a9a58ff14025ca04c57fd4`；当前用户安装，无需管理员权限，未签名。
+- Windows 便携版：`windows/Quilldove-2.4.0-win-x64-portable.zip`，55,880,414 字节，SHA-256 `91c0b3c1c12bac2d62bf8c4060fe4a90d300f744cdc1a1c64943be1c506607f3`；解压后进入 `Quilldove-2.4.0-win-x64-portable` 文件夹运行，数据在同级 `data\`。
+- Windows 独立卸载程序：`windows/Quilldove-Uninstaller-2.4.0-win-x64.exe`，49,199,037 字节，SHA-256 `abf631ddd53fd27f78ae4144cee4b2e28e2c2c18eb022d37f12bfe6adecc67be`；配合安装版使用，可定位并确认卸载已安装的 Quilldove，保留用户资料与文档；便携版直接删除解压目录即可；未签名。
 - Windows 更新清单：`windows/Quilldove-Update.json`（schema 1）；指向同 Release 的安装包并声明大小与 SHA-256。资产说明见 [windows/README.md](windows/README.md)。
 - 完整校验清单见 [`SHA256SUMS.txt`](SHA256SUMS.txt)（保留 v2.3.1 的原有哈希，并加入 2.4.0 APK 与 Windows 资产）。
 - 发布说明：见 [../CHANGELOG.md](../CHANGELOG.md) 的 v2.4.0 条目；更新校验兼容性与已知边界见 [../desktop/README.md](../desktop/README.md)。

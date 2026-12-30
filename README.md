@@ -10,7 +10,7 @@ Write it down. Let your mind settle.
 
 [![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#download-and-installation)
 [![Platform](https://img.shields.io/badge/Windows-10%2022H2%2B%20x64-0078D4?logo=windows11&logoColor=white)](#download-and-installation)
-[![Version](https://img.shields.io/badge/version-2.4.0-B54832)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.4.0-C4513A)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-2F6D5A)](LICENSE)
 [![No account](https://img.shields.io/badge/account-not%20required-777777)](#privacy-and-permissions)
 
@@ -27,7 +27,7 @@ Write it down. Let your mind settle.
 
 Quilldove is a Markdown tool for Android phones and tablets and for Windows PCs: quiet enough to read with, yet direct enough to write with like a lightweight Typora. No account, no cloud sync, no analytics; reading, editing, saving, local images, and folder permissions all stay on your device.
 
-It grew out of the 1.0 read-only app "Mojian" (墨笺). Version 2.0 introduced a new name and signing key and added WYSIWYG editing, source mode, local write-back, and in-app update checks. Version 2.1 added long-image PNG export of a whole Markdown document without leaving the app. Version 2.2 made long inline code wrap inside the text column, split long images into multiple images at safe boundaries when they exceeded the per-image height limit, and saved them to the system gallery by default. Version 2.3 added editable Word (`.docx`) and searchable PDF export, both A4 portrait, and fixed "Follow system" appearance not following changes to the system light/dark mode. Version 2.3.1 added a bilingual Chinese/English interface, defaulting to Simplified Chinese and switchable to English in Settings immediately. Version 2.4.0 adds a Windows desktop app built on the same web UI and rendering core, on-device nicknames and avatars on both platforms, and hardened update systems.
+It grew out of the 1.0 read-only app "Mojian" (墨笺). Version 2.0 introduced a new name and signing key and added WYSIWYG editing, source mode, local write-back, and in-app update checks. Version 2.1 added long-image PNG export of a whole Markdown document without leaving the app. Version 2.2 made long inline code wrap inside the text column, split long images into multiple images at safe boundaries when they exceeded the per-image height limit, and saved them to the system gallery by default. Version 2.3 added editable Word (`.docx`) and searchable PDF export, both A4 portrait, and fixed "Follow system" appearance not following changes to the system light/dark mode. Version 2.3.1 added a bilingual Chinese/English interface, defaulting to Simplified Chinese and switchable to English in Settings immediately. Version 2.4.0 adds a Windows desktop app built on the same web UI and rendering core, on-device nicknames and avatars on both platforms, hardened update systems, and a refreshed Windows app icon redrawn from the shared Android vector artwork.
 
 ## Features
 
@@ -43,7 +43,7 @@ It grew out of the 1.0 read-only app "Mojian" (墨笺). Version 2.0 introduced a
 - **Local nickname and avatar**: click the profile card at the bottom of the sidebar / drawer to set a nickname (up to 24 characters) and a local avatar (cropped square), or restore the default. Profile data stays on this device, is not uploaded, and is not tied to an account.
 - **In-app updates**: checks GitHub Releases manually or on launch and shows release notes. Android verifies application identity, version code, signing certificate, and digest. Windows reads `Quilldove-Update.json` attached to the same Release, verifies size and SHA-256, and starts the installer only after user confirmation, without silent elevation.
 - **Adapted for both tablets and phones**: landscape and large tablet widths automatically switch to a sidebar layout; phones use a drawer and bottom sheets.
-- **Windows desktop app**: a WinForms + WebView2 shell that reuses the shared web UI, renderer, editor, bilingual interface, long-image PNG, Word, and PDF pipelines. It adds a persistent sidebar, resizable window, native file / folder pickers, default export folders and automatic collision numbering. Requires Windows 10 22H2 / Windows 11 x64; an installer, a portable ZIP, and a companion standalone uninstaller are provided (currently unsigned).
+- **Windows desktop app**: a WinForms + WebView2 shell that reuses the shared web UI, renderer, editor, bilingual interface, long-image PNG, Word, and PDF pipelines. It adds a persistent sidebar, resizable window, native file / folder pickers, default export folders and automatic collision numbering. The desktop app, installer, and standalone uninstaller share the terracotta open-book icon redrawn from the Android adaptive icon, including its two-tone pages and bookmark cutout. Requires Windows 10 22H2 / Windows 11 x64; an installer, a portable ZIP, and a companion standalone uninstaller are provided (currently unsigned).
 
 ## Interface preview
 
@@ -59,11 +59,11 @@ It grew out of the 1.0 read-only app "Mojian" (墨笺). Version 2.0 introduced a
 | --- | --- |
 | ![Native Android reading](docs/screenshots/android-reader.png) | ![Native Android editor](docs/screenshots/editor-mobile.png) | ![Update panel](docs/screenshots/update-available.png) |
 
-> Note: `update-available.png` uses a test bridge to show the update-flow UI, so the version shown in the image is not necessarily the version currently available for download. When the 2.4.0 build was completed locally on 2026-12-30, the latest public Release was still v2.3.1; whether an update is offered depends on whether the repository has published a newer Release. All book titles and text in the screenshots are demo content.
+> Note: `update-available.png` uses a test bridge to show the update-flow UI, so the version shown in the image is not necessarily the version currently available for download. When the 2.4.0 Windows assets were refreshed locally on 2026-12-31, the latest public Release was still v2.3.1; whether an update is offered depends on whether the repository has published a newer Release. All book titles and text in the screenshots are demo content.
 
 ## Download and installation
 
-Official builds are distributed through **GitHub Releases**: <https://github.com/Oscolligraph/quilldove/releases/latest>. The repository does not commit APK or Windows binary installers. After downloading, verify the SHA-256 with the `SHA256SUMS.txt` in the matching release folder. The locally signed and packaged 2.4.0 artifacts are ready, but have not yet been pushed to a remote Release at the time of writing; see [`release/windows/README.md`](release/windows/README.md), the ignored local staging directories `release/` and `release/windows/`, and the outside-repository archive `Quilldove-历史版本归档/` for older Android packages.
+Official builds are distributed through **GitHub Releases**: <https://github.com/Oscolligraph/quilldove/releases/latest>. The repository does not commit APK or Windows binary installers. After downloading, verify the SHA-256 with the `SHA256SUMS.txt` in the matching release folder. The locally signed and packaged 2.4.0 artifacts are ready, but have not yet been pushed to a remote Release at the time of writing; the Windows installer, portable ZIP, standalone uninstaller and update manifest were rebuilt after the icon refresh and their sizes and hashes were updated in the release checksums. See [`release/windows/README.md`](release/windows/README.md), the ignored local staging directories `release/` and `release/windows/`, and the outside-repository archive `Quilldove-历史版本归档/` for older Android packages.
 
 Installation steps:
 
@@ -76,11 +76,14 @@ See the [user guide](docs/USER_GUIDE.md) for more on installation, file permissi
 
 ### Windows desktop version
 
+![Quilldove Windows app icon](docs/screenshots/windows-icon.png)
+
 - **Requirements**: Windows 10 22H2 (build 19045) or Windows 11, x64; Microsoft Edge WebView2 Runtime (normally present on Windows 10/11; the Evergreen Runtime is available from Microsoft).
 - **Installer**: `Quilldove-Setup-2.4.0-win-x64.exe`. Follow the wizard; a desktop shortcut is optional. The default install location is `%LOCALAPPDATA%\Programs\Quilldove`.
 - **Portable**: `Quilldove-2.4.0-win-x64-portable.zip`. Extract it, open the `Quilldove-2.4.0-win-x64-portable` folder and run `Quilldove.exe`; data lives in a `data\` folder beside the executable, so the whole directory can be moved.
 - **Uninstaller**: the installer keeps its Start Menu and Windows "Installed apps" entry, and the release assets also include the standalone `Quilldove-Uninstaller-2.4.0-win-x64.exe`. It locates an installed Quilldove copy, shows its version and location, and runs that copy's Inno uninstaller after confirmation (version remains 2.4.0). Uninstalling keeps your local profile, settings, recents, and documents. The portable edition needs no uninstaller: just delete its folder.
 - **Verification**: see [`release/windows/SHA256SUMS.txt`](release/windows/SHA256SUMS.txt) and [`release/windows/README.md`](release/windows/README.md). The installer is not commercially code-signed and may trigger a SmartScreen prompt on first launch.
+- **Icon**: the icon above is the Windows version of the Android adaptive icon; the same 16–256 px multi-size ICO is embedded in the desktop app, installer and standalone uninstaller. The window title bar and taskbar load the embedded icon directly.
 - See [`desktop/README.md`](desktop/README.md) for desktop build steps, data locations, the bridge contract, and known limits.
 
 ## Quick start
@@ -186,7 +189,7 @@ On Windows, if the repository path contains non-ASCII characters, point `BUILD_D
 
 Keep the signing key and its password safe locally and never commit them to the repository. If you cannot configure a local toolchain, push the repository to GitHub and download the CI artifact from the Actions page (CI artifacts are signed with a one-time test key and **cannot** replace an officially installed release).
 
-The Windows desktop app additionally needs the .NET 10 SDK. Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File desktop\build.ps1 -Portable` to publish a self-contained `win-x64` app; when Inno Setup 6 is installed, the same script also builds the installer and the portable ZIP. See [`desktop/README.md`](desktop/README.md) for details, portable packaging, and known limits.
+The Windows desktop app additionally needs the .NET 10 SDK. Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File desktop\build.ps1 -Portable` to publish a self-contained `win-x64` app; when Inno Setup 6 is installed, the same script also builds the installer and the portable ZIP. The app icon can be regenerated with `desktop\tools\build-icon.ps1` from the shared Android vector artwork. See [`desktop/README.md`](desktop/README.md) for details, portable packaging, and known limits.
 
 ## Testing
 
@@ -200,7 +203,7 @@ npm test
 
 `tests/i18n-smoke.mjs` adds 8 bilingual Chinese/English flows: Chinese by default, instant switching in settings and persistence, inheritance after reload, preserving search / outline / scroll position during a switch, untranslated user content, English editor and export-panel text, and language snapshots and fallback for export pages and document-export pages. `tests/profile-smoke.mjs` adds 12 nickname / avatar checks. `npm test` runs all 49 browser checks in sequence.
 
-Windows 2.4.0 was also validated in a real WebView2 desktop window: home, reading, local images, editing, saving and reopening, long-image PNG (visual check of a 1080 × 3437 output), Word (DOCX structure), PDF (two A4 pages), the profile panel, and the update panel. The installer and portable builds were each launched and checked. The signed Android 2.4.0 package was installed on an Android 15 x86_64 emulator, where the home screen, profile save with immediate UI update, and a real GitHub update check were verified.
+Windows 2.4.0 was also validated in a real WebView2 desktop window: home, reading, local images, editing, saving and reopening, long-image PNG (visual check of a 1080 × 3437 output), Word (DOCX structure), PDF (two A4 pages), the profile panel, and the update panel. The installer and portable builds were each launched and checked. After the icon refresh, the rebuilt packages were verified again: the title bar and the icons extracted from the installed app, Setup and standalone uninstaller match the new artwork; the installer installs and the standalone uninstaller removes it; the portable ZIP starts with its local `data\` directory. The signed Android 2.4.0 package was installed on an Android 15 x86_64 emulator, where the home screen, profile save with immediate UI update, and a real GitHub update check were verified.
 
 Word / PDF export and system-theme integration from 2.3 are additionally covered by acceptance scripts outside the repository: browser checks for DOCX structure, OMML math, styles, and PDF A4 pages, pagination, text search, and links; Microsoft Word 16.0 opened natively exported DOCX files with no repair prompt; PyMuPDF rendering checked PDF page count, A4 pages, and content; an Android 15 phone emulator (1080 × 2400) completed Word / PDF end-to-end export, duplicate-name auto-numbering, cancel / background / rotation cleanup, and Follow system updates at launch, while switching foreground/background, and when the system light/dark mode changes.
 

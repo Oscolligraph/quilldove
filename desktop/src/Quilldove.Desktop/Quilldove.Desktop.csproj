@@ -31,4 +31,9 @@
     <Content Include="Web\desktop-adapter.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Web\desktop.css" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- The same multi-size ICO is embedded in the executable and used for the WinForms window icon. -->
+    <EmbeddedResource Include="Assets\quilldove.ico" LogicalName="Quilldove.Desktop.Assets.quilldove.ico" />
+  </ItemGroup>
 </Project>

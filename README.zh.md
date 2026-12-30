@@ -10,7 +10,7 @@
 
 [![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#下载与安装)
 [![Platform](https://img.shields.io/badge/Windows-10%2022H2%2B%20x64-0078D4?logo=windows11&logoColor=white)](#下载与安装)
-[![Version](https://img.shields.io/badge/version-2.4.0-B54832)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.4.0-C4513A)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-2F6D5A)](LICENSE)
 [![No account](https://img.shields.io/badge/account-not%20required-777777)](#隐私与权限)
 
@@ -34,7 +34,7 @@ Quilldove 是一个运行在 Android 手机、平板与 Windows 电脑上的 Mar
 2.2 进一步让长行内代码在版心内自动换行，把超过单张高度上限的长图按安全边界自动分成多张，并默认保存到系统相册；
 2.3 加入可编辑的 Word（`.docx`）与可搜索的 PDF 文档导出（均为 A4 纵向），并修复“跟随系统”外观不随系统深浅变化的问题；
 2.3.1 新增中英双语界面，默认简体中文，可在设置中即时切换为 English；
-2.4.0 新增 Windows 桌面版（与 Android 共用界面和渲染核心）、本地昵称与头像，并加固两端更新系统。
+2.4.0 新增 Windows 桌面版（与 Android 共用界面和渲染核心）、本地昵称与头像，加固两端更新系统，Windows 端图标也按 Android 共享矢量源重绘并与移动端统一。
 
 ## 特性
 
@@ -64,7 +64,7 @@ Quilldove 是一个运行在 Android 手机、平板与 Windows 电脑上的 Mar
 - **本地昵称与头像**：点击侧栏 / 抽屉底部资料卡，可设置仅保存在本机的昵称（最多 24 个字符）和本地头像（方形裁切），可恢复默认；不联网、不关联账号。
 - **应用内更新**：手动或启动时检查 GitHub Releases，展示更新说明、下载安装包。Android 校验应用归属、版本号、签名与摘要；Windows 读取同一 Release 的 `Quilldove-Update.json`，校验大小与 SHA-256，确认后启动安装器，不静默提权。
 - **为平板和手机都做了适配**：横屏、平板宽屏自动切换为侧边栏布局，手机使用抽屉与底部弹层。
-- **Windows 桌面版**：WinForms + WebView2 外壳，复用 Android 的整套 Web 界面、渲染、编辑、双语、长图 PNG、Word 与 PDF 导出逻辑；提供常驻侧栏、窗口缩放、原生文件 / 文件夹选择器、默认导出目录与重名自动编号。支持 Windows 10 22H2 / Windows 11 x64，提供安装版与便携版（当前未签名）。
+- **Windows 桌面版**：WinForms + WebView2 外壳，复用 Android 的整套 Web 界面、渲染、编辑、双语、长图 PNG、Word 与 PDF 导出逻辑；提供常驻侧栏、窗口缩放、原生文件 / 文件夹选择器、默认导出目录与重名自动编号。桌面主程序、安装器与独立卸载器都使用从 Android 自适应图标重绘的赤陶色打开书本图标，保留双页深浅差、书脊与右页书签镂空。支持 Windows 10 22H2 / Windows 11 x64，提供安装版与便携版（当前未签名）。
 
 ## 界面预览
 
@@ -80,13 +80,13 @@ Quilldove 是一个运行在 Android 手机、平板与 Windows 电脑上的 Mar
 | --- | --- | --- |
 | ![Android 原生阅读](docs/screenshots/android-reader.png) | ![Android 原生编辑器](docs/screenshots/editor-mobile.png) | ![更新面板](docs/screenshots/update-available.png) |
 
-> 说明：`update-available.png` 使用测试桥接展示更新流程的 UI，图中版本不一定对应当前可下载版本；截至 2026-12-30 本地完成 2.4.0 构建时，
+> 说明：`update-available.png` 使用测试桥接展示更新流程的 UI，图中版本不一定对应当前可下载版本；截至 2026-12-31 本地更新 2.4.0 Windows 发行资产包时，
 > 远端公开 Release 仍为 v2.3.1，是否可更新取决于仓库是否已发布更高版本的 Release。截图中的书目、文本均为演示内容。
 
 ## 下载与安装
 
 正式版安装包通过 **GitHub Releases** 分发：<https://github.com/Oscolligraph/quilldove/releases/latest>。
-仓库不提交 APK 与 Windows 二进制安装包；下载后可用发布目录中的 `SHA256SUMS.txt` 核对 SHA-256。2.4.0 的本地签名 / 打包产物已准备完成，
+仓库不提交 APK 与 Windows 二进制安装包；下载后可用发布目录中的 `SHA256SUMS.txt` 核对 SHA-256。2.4.0 的本地签名 / 打包产物已准备完成，Windows 安装包、便携包、独立卸载程序与更新清单已随图标重绘重新构建并更新大小与哈希，
 但当前尚未推送到远端 Release；本地交付清单见 [`release/windows/README.md`](release/windows/README.md)、仓库内被忽略的本地暂存目录 `release/` 与 `release/windows/`，旧版 Android 包见仓库外的 `Quilldove-历史版本归档/`。
 
 安装步骤：
@@ -101,11 +101,14 @@ Quilldove 是一个运行在 Android 手机、平板与 Windows 电脑上的 Mar
 
 ### Windows 桌面版
 
+![Quilldove Windows 桌面图标](docs/screenshots/windows-icon.png)
+
 - **要求**：Windows 10 22H2（build 19045）或 Windows 11，x64；需要 Microsoft Edge WebView2 Runtime（Win10/11 通常已自带，也可从微软官网安装 Evergreen Runtime）。
 - **安装版**：`Quilldove-Setup-2.4.0-win-x64.exe`，按向导安装，可选桌面快捷方式；默认安装到 `%LOCALAPPDATA%\Programs\Quilldove`。
 - **便携版**：`Quilldove-2.4.0-win-x64-portable.zip`，解压后进入 `Quilldove-2.4.0-win-x64-portable` 文件夹运行 `Quilldove.exe`，数据写在程序旁 `data\` 目录，可整目录移动。
 - **卸载**：安装版保留开始菜单与 Windows“已安装的应用”中的卸载入口，发行资产也提供独立卸载程序 `Quilldove-Uninstaller-2.4.0-win-x64.exe`（双击确认后卸载已安装版本，版本号保持 2.4.0）；卸载不会删除个人资料、昵称头像、设置、最近阅读与文档。便携版直接删除解压目录即可。
 - **校验**：参考 [`release/windows/SHA256SUMS.txt`](release/windows/SHA256SUMS.txt) 与 [`release/windows/README.md`](release/windows/README.md)；安装包未做商业代码签名，首次运行可能出现 SmartScreen 提示。
+- **图标**：上图是 Android 自适应图标的 Windows 版本，同一份 16–256 px 多尺寸 ICO 同时嵌入桌面主程序、安装器与独立卸载程序，窗口标题栏与任务栏直接加载内嵌图标。
 - 桌面端的构建、数据目录、桥接协议与已知边界详见 [`desktop/README.md`](desktop/README.md)。
 
 ## 快速上手
@@ -219,7 +222,7 @@ Windows 上如果仓库路径包含中文，请额外把 `BUILD_DIR` 指向一�
 **不能**用于覆盖用户已安装的正式版）。
 
 Windows 桌面版另需 .NET 10 SDK；运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File desktop\build.ps1 -Portable` 可发布自包含 `win-x64` 程序，
-安装 Inno Setup 6 后同一脚本会生成安装包与便携 ZIP。更细的步骤、便携版制作与已知边界见 [`desktop/README.md`](desktop/README.md)。
+安装 Inno Setup 6 后同一脚本会生成安装包与便携 ZIP。图标可用 `desktop\tools\build-icon.ps1` 从共享的 Android 矢量源重新生成。更细的步骤、便携版制作与已知边界见 [`desktop/README.md`](desktop/README.md)。
 
 ## 测试
 
@@ -240,6 +243,7 @@ npm test
 
 Windows 2.4.0 另在真实 WebView2 桌面窗口完成首页、阅读、本地图片、编辑保存重开、长图 PNG（1080 × 3437 成图检查）、
 Word（DOCX 结构）与 PDF（A4 两页）导出、资料面板、更新面板等验收；安装版与便携版分别验证了启动与数据目录。
+图标重绘后的新包再次验证：真实窗口标题栏以及从已安装主程序、安装器、独立卸载器提取的图标均与新图标一致；新安装包可安装并由独立卸载器卸载，新便携包解压后可启动并创建本地 `data\` 目录。
 Android 2.4.0 签名包在 Android 15 x86_64 模拟器实测了首页、个人资料保存即时生效及更新面板的真实 GitHub 检查。
 
 2.3 的 Word / PDF 导出与系统主题联动另由仓库外的验收脚本覆盖：浏览器内检查 DOCX 结构、OMML 公式、样式与

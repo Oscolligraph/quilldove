@@ -19,6 +19,7 @@ internal sealed class MainForm : Form
     private const string HomeUrl = "https://" + VirtualHost + "/index.html";
 
     private readonly WebView2 _web;
+    private readonly Icon? _appIcon;
     private readonly Queue<string> _events = new();
     private readonly Queue<string> _pendingOpenPaths = new();
     private bool _pageReady;
@@ -56,11 +57,8 @@ internal sealed class MainForm : Form
         KeyPreview = true;
         AllowDrop = true;
         DoubleBuffered = true;
-        var iconPath = Path.Combine(paths.BaseDir, "quilldove.ico");
-        if (File.Exists(iconPath))
-        {
-            try { Icon = new Icon(iconPath); } catch { }
-        }
+        _appIcon = LoadAppIcon();
+        if (_appIcon is not null) Icon = _appIcon;
 
         _web = new WebView2
         {
@@ -365,8 +363,26 @@ internal sealed class MainForm : Form
         {
             try { SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; } catch { }
             try { Exports.Dispose(); } catch { }
+            _appIcon?.Dispose();
         }
         base.Dispose(disposing);
+    }
+
+    private static Icon? LoadAppIcon()
+    {
+        try
+        {
+            using var stream = typeof(MainForm).Assembly.GetManifestResourceStream("Quilldove.Desktop.Assets.quilldove.ico");
+            if (stream is not null) return new Icon(stream);
+        }
+        catch { }
+        try
+        {
+            var executable = Environment.ProcessPath ?? Application.ExecutablePath;
+            if (!string.IsNullOrEmpty(executable)) return Icon.ExtractAssociatedIcon(executable);
+        }
+        catch { }
+        return null;
     }
 
     private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)

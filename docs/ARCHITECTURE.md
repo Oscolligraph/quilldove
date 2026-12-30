@@ -309,6 +309,8 @@ Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentD
 - 更新：`UpdateService` 直接访问 `https://api.github.com/repos/Oscolligraph/quilldove/releases?per_page=30`，过滤草稿/预发布并选择语义版本最高的正式 Release；
   只读取该 Release 的 `Quilldove-Update.json`（schema=1，必需 `version`、`installer.name/size/sha256`、`notes`），安装包必须指向同一 Release 附件、`browser_download_url` 为 HTTPS 且主机在白名单内；下载限制 400 MiB，落盘后校验大小与 SHA-256，用户确认后启动安装器并退出，不静默提权；便携版只检查不自动替换。
   仅在进程环境变量 `QUILLDOVE_UPDATE_TEST` 设置为 1 时使用本地测试清单基址，正式发布不带该变量。`HKCU` 的 `Software\Quilldove\Desktop` 只保存卸载注册项，不写系统级注册表。
+- 应用图标：Windows 图标以 Android 自适应图标的前景矢量与 `#C4513A` 底色为源，按安全区裁切后仅将外轮廓适配为圆角方形；`desktop/tools/build-icon.ps1` 输出 16 / 20 / 24 / 32 / 40 / 48 / 64 / 128 / 256 px 九尺寸 `desktop/src/Quilldove.Desktop/Assets/quilldove.ico` 与 512 px 预览 `docs/screenshots/windows-icon.png`。
+  主程序 `ApplicationIcon`、安装器与独立卸载程序共享同一 ICO；主程序还以 EmbeddedResource 嵌入该图标，`MainForm.LoadAppIcon()` 在启动时从程序集资源加载窗口标题栏与任务栏图标，缺失时回退到可执行文件关联图标。
 - 构建与安装：`desktop/build.ps1` 调用 `dotnet publish` 生成自包含 win-x64 目录，并把独立卸载程序发布到 `desktop/out/release/Quilldove-Uninstaller-<version>-win-x64.exe`；若找到 Inno Setup 6 的 `ISCC.exe` 则编译 `installer/Quilldove.iss`；
   安装器最低 Windows 10 22H2（19045），支持当前用户安装、开始菜单与可选桌面快捷方式，卸载项在 HKCU；便携版 ZIP 由 `portable.flag` 启用。Windows 可执行文件、安装包与独立卸载程序当前未签名。
 - 独立卸载程序：`desktop/src/Quilldove.Uninstaller` 是 .NET 10 WinForms 自包含 win-x64 单文件，不依赖应用运行中的文件。它扫描 HKCU/HKLM 的 64/32 位视图下 Quilldove 的 Inno 卸载注册项（AppId `{8C3D2B7E-5A4F-4E91-9D3A-6F0B7C2A1E45}_is1`），按名称前缀、发布者 `Oscolligraph`、安装目录与其中 `uninsNNN.exe` 校验后列出候选。

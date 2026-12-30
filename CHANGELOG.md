@@ -15,6 +15,7 @@
   并支持“另存为”；默认保存到 `图片\Quilldove` 与 `文档\Quilldove`。长图由隐藏 WebView2 按 2048 px 分块截取后流式写出，不把整张长图放进 JS 内存。
 - 桌面端应用内更新：扫描 GitHub Releases 中正式版本，读取同仓库 Release 附件 `Quilldove-Update.json`（版本、安装包大小与 SHA-256），
   用户确认后下载并校验，再启动安装程序；便携版只检查不自动替换。**Windows 安装包当前未做商业代码签名**，首次运行可能出现 SmartScreen 提示。
+- Windows 主程序、安装器与独立卸载器统一采用与 Android 相同的手绘打开书本图标：从共享矢量图重绘，保留赤陶底色、双页深浅差、书脊与右页书签镂空，仅将外轮廓适配为 Windows 圆角方形；`quilldove.ico` 含 16–256 px 共 9 个尺寸，窗口标题栏同步加载嵌入图标（预览见 `docs/screenshots/windows-icon.png`）。
 
 ### 新增：Windows 独立卸载程序
 
@@ -46,6 +47,8 @@
 - Android：签名构建 `Quilldove-v2.4.0.apk` 通过 `apksigner` 与 `aapt2` 检查；Android 15 x86_64 模拟器实测首页、资料设置与保存（本地昵称与头像即时生效）、
   更新面板访问 GitHub 返回“已是最新版本 v2.4.0”。
 - 同步更新中英文 README、桌面说明、独立卸载程序说明、`docs/USER_GUIDE.md`、`docs/ARCHITECTURE.md`、`docs/PRIVACY.md` 与发布校验清单。
+- Windows 图标与资产重建（2026-12-31）：Windows 三件套与更新清单重新生成并替换本地候选，版本号保持 2.4.0，Android APK 未重建；
+  重建后 `desktop/test.ps1` 的 49 项测试全部通过，真实窗口标题栏图标、安装版与便携版启动、静默卸载及 HKCU 卸载项清理再次验证。
 
 ### 已知边界
 

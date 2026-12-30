@@ -20,6 +20,7 @@ It is built with C# / .NET 10 WinForms and Microsoft Edge WebView2, and ships as
 | Desktop polish | `Web/desktop.css` (persistent sidebar, centered dialogs, focus styles) and `Web/desktop-adapter.js` |
 | Files, exports, updates | `AppState.cs`, `ExportService.cs`, `UpdateService.cs`, `MainForm.cs`, `Program.cs` |
 | Companion uninstaller | `src/Quilldove.Uninstaller` — standalone self-contained WinForms uninstaller for the installed edition |
+| App icon | `tools/build-icon.ps1` reproduces the Android adaptive-icon vector as a 9-size `Assets/quilldove.ico`; embedded in the desktop EXE, loaded for the title bar/taskbar, and reused by the installer and standalone uninstaller |
 
 The HTML is loaded only from the virtual HTTPS origin `https://quilldove.local/` backed by the publish `Web\` folder.
 Remote navigation is not allowed; external links open in the system browser. No remote scripts, styles, images or fonts are loaded.
@@ -44,6 +45,7 @@ as a self-contained win-x64 single file into `desktop\out\release\Quilldove-Unin
 The 2.4.0 build was compiled with .NET SDK 10.0.202 and Inno Setup 6.7.4. Installer output:
 `Quilldove-Setup-2.4.0-win-x64.exe`; portable output: `Quilldove-2.4.0-win-x64-portable.zip`; standalone uninstaller:
 `Quilldove-Uninstaller-2.4.0-win-x64.exe`.
+Regenerate the Windows icon and its 512 px preview with `powershell -NoProfile -ExecutionPolicy Bypass -File .\desktop\tools\build-icon.ps1`; the script writes `src\Quilldove.Desktop\Assets\quilldove.ico` and `docs\screenshots\windows-icon.png` from the shared Android vector artwork.
 The installer writes its uninstall entry under the current user (HKCU) and does not require administrator rights.
 The installer, desktop EXE and standalone uninstaller are not code-signed in this release.
 
@@ -93,8 +95,8 @@ For a published Windows release, attach these assets to the same GitHub Release:
   "version": "2.4.0",
   "installer": {
     "name": "Quilldove-Setup-2.4.0-win-x64.exe",
-    "size": 44140705,
-    "sha256": "<lowercase sha256 of the installer>"
+    "size": 44248669,
+    "sha256": "2a0c6c68623e96c44d0f5f2a1800daef708f2f5761a9a58ff14025ca04c57fd4"
   },
   "notes": "Release notes shown in the Windows update dialog."
 }
@@ -102,11 +104,12 @@ For a published Windows release, attach these assets to the same GitHub Release:
 
 The manifest must not reference an asset from a different Release, a non-HTTPS URL, or an absolute local/UNC path.
 
-## Verification status (2026-12-30)
+## Verification status (2026-12-31)
 
+- App icon: the 63,806-byte ICO contains 16, 20, 24, 32, 40, 48, 64, 128 and 256 px entries. The 32 px icon extracted from the installed desktop EXE, Setup and standalone uninstaller matches the new artwork; the rebuilt desktop window's title-bar icon was checked visually and the 512 px preview is `docs/screenshots/windows-icon.png`.
 - WebView2 desktop window: home, reading, local image, formula and Mermaid rendering, editing/saving/reopening, local profile save, and real GitHub “already up to date” check.
 - Exports on desktop: long PNG 1080 × 3437 visually inspected; Word DOCX structure parsed; PDF two A4 pages.
-- Installer: silent install to a test directory, launch, version 2.4.0 / update panel checked, silent uninstall. Portable: extracted, launched with `data\` created, version checked.
+- Rebuilt assets (2026-12-31): silent install of the new Setup to a test directory, launch with version 2.4.0 / home checked, standalone uninstaller removed the install directory and HKCU registration with exit code 0. The new portable ZIP was extracted and launched with `data\` created. `desktop/test.ps1` passed all 49 tests after the final changes.
 - Standalone uninstaller: confirm window checked at 150% DPI; silent run removed a per-user 2.4.0 test installation and its HKCU uninstall registration (exit 0) while sentinel files under both `%APPDATA%\Quilldove` and `%LOCALAPPDATA%\Quilldove` were preserved; no-install run returned 2 and an unknown argument returned 1.
 - Update flow: controlled local fixture release 9.9.9 (valid schema and fake single-file installer) exercised discovery, size/SHA-256 verification, download,
   user-clicked install, installer launch, and app exit. A real published update has not been installed over 2.4.0 yet.
