@@ -76,14 +76,12 @@ See the [user guide](docs/USER_GUIDE.md) for more on installation, file permissi
 
 ### Windows desktop version
 
-![Quilldove Windows app icon](docs/screenshots/windows-icon.png)
-
 - **Requirements**: Windows 10 22H2 (build 19045) or Windows 11, x64; Microsoft Edge WebView2 Runtime (normally present on Windows 10/11; the Evergreen Runtime is available from Microsoft).
 - **Installer**: `Quilldove-Setup-2.4.0-win-x64.exe`. Follow the wizard; a desktop shortcut is optional. The default install location is `%LOCALAPPDATA%\Programs\Quilldove`.
 - **Portable**: `Quilldove-2.4.0-win-x64-portable.zip`. Extract it, open the `Quilldove-2.4.0-win-x64-portable` folder and run `Quilldove.exe`; data lives in a `data\` folder beside the executable, so the whole directory can be moved.
 - **Uninstaller**: the installer keeps its Start Menu and Windows "Installed apps" entry, and the release assets also include the standalone `Quilldove-Uninstaller-2.4.0-win-x64.exe`. It locates an installed Quilldove copy, shows its version and location, and runs that copy's Inno uninstaller after confirmation (version remains 2.4.0). Uninstalling keeps your local profile, settings, recents, and documents. The portable edition needs no uninstaller: just delete its folder.
 - **Verification**: see [`release/windows/SHA256SUMS.txt`](release/windows/SHA256SUMS.txt) and [`release/windows/README.md`](release/windows/README.md). The installer is not commercially code-signed and may trigger a SmartScreen prompt on first launch.
-- **Icon**: the icon above is the Windows version of the Android adaptive icon; the same 16–256 px multi-size ICO is embedded in the desktop app, installer and standalone uninstaller. The window title bar and taskbar load the embedded icon directly.
+- **Icon**: the Windows icon uses the Android adaptive icon artwork; the same 16–256 px multi-size ICO is embedded in the desktop app, installer and standalone uninstaller. The window title bar and taskbar load the embedded icon directly.
 - See [`desktop/README.md`](desktop/README.md) for desktop build steps, data locations, the bridge contract, and known limits.
 
 ## Quick start

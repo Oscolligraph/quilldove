@@ -101,14 +101,12 @@ Quilldove 是一个运行在 Android 手机、平板与 Windows 电脑上的 Mar
 
 ### Windows 桌面版
 
-![Quilldove Windows 桌面图标](docs/screenshots/windows-icon.png)
-
 - **要求**：Windows 10 22H2（build 19045）或 Windows 11，x64；需要 Microsoft Edge WebView2 Runtime（Win10/11 通常已自带，也可从微软官网安装 Evergreen Runtime）。
 - **安装版**：`Quilldove-Setup-2.4.0-win-x64.exe`，按向导安装，可选桌面快捷方式；默认安装到 `%LOCALAPPDATA%\Programs\Quilldove`。
 - **便携版**：`Quilldove-2.4.0-win-x64-portable.zip`，解压后进入 `Quilldove-2.4.0-win-x64-portable` 文件夹运行 `Quilldove.exe`，数据写在程序旁 `data\` 目录，可整目录移动。
 - **卸载**：安装版保留开始菜单与 Windows“已安装的应用”中的卸载入口，发行资产也提供独立卸载程序 `Quilldove-Uninstaller-2.4.0-win-x64.exe`（双击确认后卸载已安装版本，版本号保持 2.4.0）；卸载不会删除个人资料、昵称头像、设置、最近阅读与文档。便携版直接删除解压目录即可。
 - **校验**：参考 [`release/windows/SHA256SUMS.txt`](release/windows/SHA256SUMS.txt) 与 [`release/windows/README.md`](release/windows/README.md)；安装包未做商业代码签名，首次运行可能出现 SmartScreen 提示。
-- **图标**：上图是 Android 自适应图标的 Windows 版本，同一份 16–256 px 多尺寸 ICO 同时嵌入桌面主程序、安装器与独立卸载程序，窗口标题栏与任务栏直接加载内嵌图标。
+- **图标**：Windows 图标沿用 Android 自适应图标的造型，同一份 16–256 px 多尺寸 ICO 同时嵌入桌面主程序、安装器与独立卸载程序，窗口标题栏与任务栏直接加载内嵌图标。
 - 桌面端的构建、数据目录、桥接协议与已知边界详见 [`desktop/README.md`](desktop/README.md)。
 
 ## 快速上手
