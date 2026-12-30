@@ -282,7 +282,8 @@
     if (!doc || !raw) return null;
     if (/^data:image\//i.test(raw)) return { dataUrl: raw, raw: raw };
     if (/^https?:|^\/\//i.test(raw)) return null;
-    if (!doc.folderId || !NATIVE) return null;
+    const desktopStandalone = NATIVE && document.documentElement.getAttribute('data-desktop') === 'true';
+    if ((!doc.folderId && !desktopStandalone) || !NATIVE) return null;
     let clean = raw.split(/[?#]/)[0];
     clean = safeDecode(clean).replace(/\\/g, '/');
     let relative = clean;
@@ -292,7 +293,7 @@
       }
     } catch (e) {}
     let dataUrl = '';
-    try { dataUrl = window.Android.loadImageData(doc.folderId, relative) || ''; } catch (e) { dataUrl = ''; }
+    try { dataUrl = window.Android.loadImageData(doc.folderId || '', relative) || ''; } catch (e) { dataUrl = ''; }
     if (!dataUrl || !/^data:image\//i.test(dataUrl)) return null;
     return { dataUrl: dataUrl, raw: raw };
   }

@@ -52,6 +52,7 @@ public final class MainActivity extends Activity {
     private static final int REQ_SAVE_AS = 1003;
     private static final int REQ_CREATE = 1004;
     static final int REQ_EXPORT_SAVE = 1005;
+    private static final int REQ_AVATAR = 1006;
     private static final int FLAG_READ = 1;
     private static final int FLAG_WRITE = 2;
     private static final int PERSIST_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -74,6 +75,7 @@ public final class MainActivity extends Activity {
     private String pendingFolderMatch = "";
     private String pendingSaveMarkdown = null;
     private String pendingCreateMarkdown = null;
+    private ValueCallback<Uri[]> avatarFileCallback = null;
     private String lastSystemTheme = null;
 
     @Override
@@ -176,6 +178,31 @@ public final class MainActivity extends Activity {
             @Override
             public boolean onConsoleMessage(ConsoleMessage message) {
                 Log.d(TAG, "console: " + message.message() + " (" + message.sourceId() + ":" + message.lineNumber() + ")");
+                return true;
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (destroyed || callback == null) {
+                    if (callback != null) callback.onReceiveValue(null);
+                    return false;
+                }
+                ValueCallback<Uri[]> previous = avatarFileCallback;
+                avatarFileCallback = null;
+                if (previous != null) previous.onReceiveValue(null);
+                avatarFileCallback = callback;
+                try {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("image/*");
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivityForResult(intent, REQ_AVATAR);
+                } catch (Exception e) {
+                    avatarFileCallback = null;
+                    callback.onReceiveValue(null);
+                    Log.w(TAG, "avatar picker unavailable", e);
+                    return false;
+                }
                 return true;
             }
         });
@@ -784,6 +811,16 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_AVATAR) {
+            ValueCallback<Uri[]> callback = this.avatarFileCallback;
+            this.avatarFileCallback = null;
+            Uri[] results = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                results = new Uri[]{data.getData()};
+            }
+            if (callback != null) callback.onReceiveValue(results);
+            return;
+        }
         if (this.documentExportManager != null
                 && this.documentExportManager.onSavePickerResult(requestCode, resultCode, data)) {
             return;
@@ -1137,6 +1174,14 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         this.destroyed = true;
+        ValueCallback<Uri[]> pendingAvatar = this.avatarFileCallback;
+        this.avatarFileCallback = null;
+        if (pendingAvatar != null) {
+            try {
+                pendingAvatar.onReceiveValue(null);
+            } catch (Exception ignored) {
+            }
+        }
         if (this.documentExportManager != null) {
             this.documentExportManager.destroy();
         }

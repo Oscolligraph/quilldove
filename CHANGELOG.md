@@ -2,6 +2,49 @@
 
 本项目遵循“版本号写在 `VERSION` 文件、Git 标签 `vX.Y.Z`、更新说明写在 GitHub Release”的约定。
 
+## v2.4.0 — 2026-12-30
+
+### 新增：Windows 桌面版（与 Android 共用界面与渲染核心）
+
+- 新增 `desktop/`：.NET 10 WinForms + WebView2 外壳，支持 **Windows 10 22H2 / Windows 11 x64**，提供安装版与便携版。
+  桌面外壳复用 `app/src/main/assets/www` 的全部阅读、编辑、搜索、目录、主题、双语、导出页面与渲染逻辑，不维护第二套 Markdown 渲染器。
+- 桌面端保留与移动端一致的配色、排版与操作习惯，并做了 PC 适配：常驻侧栏、可缩放窗口、鼠标与键盘操作、原生文件 / 文件夹选择器、
+  默认导出目录、重名自动编号、单文件也支持同目录本地图片、外部链接交给系统浏览器。安装版数据在 `%APPDATA%\Quilldove`，
+  便携版在程序旁 `data\`；V2 页面只从虚拟 HTTPS 源加载，禁止远程导航与非常规下载。
+- 桌面端支持长图 PNG（同 1080 px 排版、纸白 / 当前外观、安全分页）、可编辑 Word（OOXML / OMML）与可打印 PDF（WebView2 Chromium 打印），
+  并支持“另存为”；默认保存到 `图片\Quilldove` 与 `文档\Quilldove`。长图由隐藏 WebView2 按 2048 px 分块截取后流式写出，不把整张长图放进 JS 内存。
+- 桌面端应用内更新：扫描 GitHub Releases 中正式版本，读取同仓库 Release 附件 `Quilldove-Update.json`（版本、安装包大小与 SHA-256），
+  用户确认后下载并校验，再启动安装程序；便携版只检查不自动替换。**Windows 安装包当前未做商业代码签名**，首次运行可能出现 SmartScreen 提示。
+
+### 新增：本地昵称与头像（Android + Windows）
+
+- 侧栏 / 抽屉底部点击资料卡可设置本地昵称（最多 24 个字符，空白回退默认称呼）与头像（自选本地 PNG / JPG / WebP，方形裁切后保存）。
+  头像或昵称仅用于本机显示，不联网、不关联账号；可一键恢复默认，设置随应用配置保存。
+
+### 更新系统加固
+
+- **Android**：检查更新改为读取正式 Release 列表并选择语义版本最高的正式版，支持分页与更高的元数据上限；
+  严格校验发布版本、HTTPS 主机白名单（GitHub API 与 Release 资产主机）、APK 大小与可选 `digest`；下载与安装前再次校验归属、签名证书、版本号与摘要，
+  并保留用户确认与系统安装权限流程。`versionCode 20400`。
+- **Windows**：只接受同一仓库 Release 附件中的 HTTPS 清单与安装包，校验大小、SHA-256 与版本；不静默安装、不自动提权；
+  测试模式仅由进程环境变量 `QUILLDOVE_UPDATE_TEST` 启用，正式构建默认关闭。
+
+### 测试与文档
+
+- Web 自动化：`tests/smoke.mjs` 29 项、`tests/i18n-smoke.mjs` 8 组、新增 `tests/profile-smoke.mjs` 12 组，共 49 项全部通过。
+- Windows：真实 WebView2 验证首页 / 阅读 / 新建编辑与写回 / 长图 PNG（1080 × 3437 实图检查）/ Word / PDF / 本地图片 / 资料保存；
+  安装版与便携版分别在真实窗口启动验证；安装、更新检查、下载与启动安装器链路通过本地受控测试清单验证。
+- Android：签名构建 `Quilldove-v2.4.0.apk` 通过 `apksigner` 与 `aapt2` 检查；Android 15 x86_64 模拟器实测首页、资料设置与保存（本地昵称与头像即时生效）、
+  更新面板访问 GitHub 返回“已是最新版本 v2.4.0”。
+- 同步更新中英文 README、桌面说明、`docs/USER_GUIDE.md`、`docs/ARCHITECTURE.md`、`docs/PRIVACY.md` 与发布校验清单。
+
+### 已知边界
+
+- Windows 版在当前 Windows 11 x64 实机验证；Windows 10 22H2 仅确认构建目标与最低版本约束，未在单独 Win10 真机逐项复测。安装包与可执行文件未签名。
+- Android 2.4.0 在 Android 15 模拟器验证，不替代各厂商真机测试；Windows 自动更新下载 / 安装使用受控测试清单与假安装器验证，
+  未对真实 GitHub 发布的新版本执行一次真实覆盖安装。Android 端的安装更新仍需已发布的更高版本才能进行端到端确认。
+- 桌面端沿用共享 Web 界面的编辑器行为，表格 / 公式等复杂块的高级编辑与 Android 版边界一致；桌面版不提供移动端 SAF / 分享 Intent 等 Android 专有入口。
+
 ## v2.3.1 — 2026-12-26
 
 ### 新增：中英双语界面

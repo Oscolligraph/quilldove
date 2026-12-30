@@ -1,0 +1,48 @@
+/* Desktop adaptation layer. Shared colours, type, radii and spacing remain
+   owned by the Android stylesheet; this file only widens the usable shell. */
+
+html[data-desktop="true"] {
+  color-scheme: dark light;
+}
+
+html[data-desktop="true"] ::-webkit-scrollbar { width: 10px; height: 10px; }
+html[data-desktop="true"] ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--border);
+  background-clip: padding-box;
+}
+html[data-desktop="true"] ::-webkit-scrollbar-thumb:hover { background-color: var(--text-faint); }
+html[data-desktop="true"] ::-webkit-scrollbar-track { background: transparent; }
+
+@media (min-width: 840px) {
+  html[data-desktop="true"] { --sidebar-w: 264px; }
+
+  /* At 150% Windows scaling a 1320 px window is only ~880 CSS px. Keep the
+     same drawer visual language, but persistent from 840 CSS px upwards. */
+  html[data-desktop="true"] .sidebar {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    z-index: 2;
+    flex: 0 0 var(--sidebar-w);
+    width: var(--sidebar-w);
+    height: 100%;
+    border-right: 1px solid var(--border-soft);
+    box-shadow: none;
+    transform: none;
+    transition: none;
+    will-change: auto;
+  }
+
+  html[data-desktop="true"] .sidebar.open { box-shadow: none; transform: none; }
+  html[data-desktop="true"] .menu-btn { display: none !important; }
+  html[data-desktop="true"] .drawer-scrim { display: none !important; }
+}
+
+@media (min-width: 1120px) {
+  html[data-desktop="true"] .home-inner { padding-left: 54px; padding-right: 54px; }
+  html[data-desktop="true"] .subpage { padding-left: 40px; padding-right: 40px; }
+}

@@ -18,6 +18,7 @@ import android.util.Log;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,7 +29,11 @@ import java.net.URL;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.regex.Matcher;
@@ -45,9 +50,21 @@ final class UpdateManager {
     private static final String TAG = "QuilldoveUpdate";
     private static final String PREFS = "quilldove_updates";
     private static final String KEY_AUTO_CHECK = "autoCheck";
-    private static final String LATEST_API = "https://api.github.com/repos/" + REPO + "/releases/latest";
+    private static final String RELEASES_API = "https://api.github.com/repos/" + REPO + "/releases?per_page=100";
+    private static final String OFFICIAL_DOWNLOAD_PREFIX = "/" + REPO + "/releases/download/";
     private static final long MAX_APK_BYTES = 150L * 1024L * 1024L;
-    private static final long MAX_JSON_BYTES = 1024L * 1024L;
+    private static final long MAX_JSON_BYTES = 4L * 1024L * 1024L;
+    private static final Pattern SHA256_DIGEST = Pattern.compile("^sha256:[0-9a-fA-F]{64}$");
+    private static final char[] HEX_DIGITS = "0123456789abcdef".toCharArray();
+
+    private static final class ReleaseInfo {
+        String tag;
+        String version;
+        String notes;
+        String publishedAt;
+        JSONObject json;
+    }
+
     private static final class UpdateFailure extends IOException {
         private static final long serialVersionUID = 1L;
         final String code;
@@ -78,15 +95,17 @@ final class UpdateManager {
     private volatile boolean checking;
     private volatile boolean downloading;
     private volatile boolean cancelDownload;
-    private boolean pendingInstallAfterPermission;
-    private String latestVersion;
-    private String latestTag;
-    private String latestNotes;
-    private String latestAssetUrl;
-    private String latestAssetName;
-    private String latestPublishedAt;
-    private long latestAssetSize;
-    private boolean hasDownloaded;
+    private volatile boolean pendingInstallAfterPermission;
+    private volatile boolean verifyingInstall;
+    private volatile String latestVersion;
+    private volatile String latestTag;
+    private volatile String latestNotes;
+    private volatile String latestAssetUrl;
+    private volatile String latestAssetName;
+    private volatile String latestPublishedAt;
+    private volatile long latestAssetSize;
+    private volatile String latestAssetDigest = "";
+    private volatile boolean hasDownloaded;
 
     UpdateManager(Activity activity, ExecutorService executor, Handler mainHandler, Listener listener) {
         this.activity = activity;
@@ -126,7 +145,7 @@ final class UpdateManager {
         try {
             return this.context.getPackageManager().getPackageInfo(this.context.getPackageName(), 0).versionName;
         } catch (Exception e) {
-            return "2.3.1";
+            return "2.4.0";
         }
     }
 
@@ -183,7 +202,8 @@ final class UpdateManager {
     private void doCheck(boolean userInitiated) {
         HttpURLConnection conn = null;
         try {
-            URL url = new URL(LATEST_API);
+            clearReleaseState();
+            URL url = new URL(RELEASES_API);
             conn = openJson(url);
             int code = conn.getResponseCode();
             if (code != 200) {
@@ -201,74 +221,131 @@ final class UpdateManager {
                 return;
             }
             String body = readText(conn, MAX_JSON_BYTES);
-            JSONObject release = new JSONObject(body);
-            String tag = release.optString("tag_name", "").trim();
-            String version = normalizeVersion(tag);
-            String notes = release.optString("body", "");
-            if (notes.length() > 6000) {
-                notes = notes.substring(0, 6000) + "\n…";
+            JSONArray releases = parseReleases(body);
+            List<ReleaseInfo> formal = new ArrayList<ReleaseInfo>();
+            boolean sawFormal = false;
+            boolean sawRecognizable = false;
+            if (releases != null) {
+                for (int i = 0; i < releases.length(); i++) {
+                    JSONObject release = releases.optJSONObject(i);
+                    if (release == null) {
+                        continue;
+                    }
+                    if (release.optBoolean("draft", false) || release.optBoolean("prerelease", false)) {
+                        continue;
+                    }
+                    sawFormal = true;
+                    String tag = stringField(release, "tag_name").trim();
+                    String version = normalizeVersion(tag);
+                    if (!isRecognizableVersion(version)) {
+                        continue;
+                    }
+                    sawRecognizable = true;
+                    String notes = stringField(release, "body");
+                    if (notes.length() > 6000) {
+                        notes = notes.substring(0, 6000) + "\n…";
+                    }
+                    ReleaseInfo info = new ReleaseInfo();
+                    info.tag = tag;
+                    info.version = version;
+                    info.notes = notes;
+                    info.publishedAt = stringField(release, "published_at").trim();
+                    info.json = release;
+                    formal.add(info);
+                }
             }
-            if (TextUtils.isEmpty(version)) {
+            if (!sawFormal) {
+                emitError("release_not_found", tr("仓库还没有发布 Release，或仓库暂未公开。", "The repository has no published releases yet, or it isn't public."), userInitiated);
+                return;
+            }
+            if (!sawRecognizable || formal.isEmpty()) {
                 emitError("release_invalid_version", tr("最新 Release 没有可识别的版本号。", "The latest release does not have a recognizable version number."), userInitiated);
                 return;
             }
-            String assetUrl = null;
-            String assetName = null;
-            long assetSize = 0;
-            JSONArray assets = release.optJSONArray("assets");
-            if (assets != null) {
-                for (int i = 0; i < assets.length(); i++) {
-                    JSONObject asset = assets.optJSONObject(i);
-                    if (asset == null) {
-                        continue;
-                    }
-                    String name = asset.optString("name", "");
-                    String lower = name.toLowerCase(Locale.ROOT);
-                    if (lower.endsWith(".apk") && !lower.contains("source")) {
-                        assetUrl = asset.optString("browser_download_url", "");
-                        assetName = name;
-                        assetSize = asset.optLong("size", 0);
-                        break;
-                    }
+            Collections.sort(formal, new Comparator<ReleaseInfo>() {
+                @Override
+                public int compare(ReleaseInfo a, ReleaseInfo b) {
+                    return compareVersions(b.version, a.version);
                 }
-            }
-            if (compareVersions(version, currentVersionName()) <= 0) {
-                JSONObject e = event("none");
+            });
+            String current = currentVersionName();
+            String highestVersion = formal.get(0).version;
+            for (int i = 0; i < formal.size(); i++) {
+                ReleaseInfo info = formal.get(i);
+                if (compareVersions(info.version, current) <= 0) {
+                    break;
+                }
+                JSONObject asset = selectApkAsset(info.json, info.version);
+                if (asset == null) {
+                    continue;
+                }
+                String assetUrl = stringField(asset, "browser_download_url").trim();
+                String assetName = stringField(asset, "name").trim();
+                long assetSize = asset.optLong("size", 0L);
+                String digest = stringField(asset, "digest").trim();
+                if (!digest.isEmpty()) {
+                    if (!SHA256_DIGEST.matcher(digest).matches()) {
+                        emitError("release_invalid_digest", tr("该版本的安装包摘要格式无效，已停止更新。", "The release's APK digest is invalid. The update has been stopped."), userInitiated);
+                        return;
+                    }
+                    digest = digest.toLowerCase(Locale.ROOT);
+                }
+                URL assetParsed = null;
+                try {
+                    assetParsed = new URL(assetUrl);
+                } catch (Exception malformed) {
+                    assetParsed = null;
+                }
+                if (assetParsed == null) {
+                    emitError("release_untrusted_url", tr("更新地址不是 Quilldove 官方发布地址，已停止更新。", "The update URL is not an official Quilldove release address. The update has been stopped."), userInitiated);
+                    return;
+                }
+                if (!"https".equalsIgnoreCase(assetParsed.getProtocol())) {
+                    emitError("release_insecure_url", tr("更新地址不是安全的 HTTPS 地址。", "The update URL is not a secure HTTPS address."), userInitiated);
+                    return;
+                }
+                if (!isOfficialAssetUrl(assetParsed)) {
+                    emitError("release_untrusted_url", tr("更新地址不是 Quilldove 官方发布地址，已停止更新。", "The update URL is not an official Quilldove release address. The update has been stopped."), userInitiated);
+                    return;
+                }
+                if (assetSize <= 0L) {
+                    emitError("release_invalid_asset_size", tr("该版本的安装包体积信息异常，已停止更新。", "The release's APK size is invalid. The update has been stopped."), userInitiated);
+                    return;
+                }
+                if (assetSize > MAX_APK_BYTES) {
+                    emitError("release_package_too_large", tr("更新包体积异常，已停止下载。", "The update package is too large. The download has been stopped."), userInitiated);
+                    return;
+                }
+                latestVersion = info.version;
+                latestTag = info.tag;
+                latestNotes = info.notes;
+                latestAssetUrl = assetUrl;
+                latestAssetName = assetName;
+                latestAssetSize = assetSize;
+                latestAssetDigest = digest;
+                latestPublishedAt = info.publishedAt;
+                JSONObject e = event("available");
                 e.put("userInitiated", userInitiated);
-                e.put("latestVersion", version);
+                e.put("latestVersion", info.version);
+                e.put("tag", info.tag);
+                e.put("notes", info.notes);
+                e.put("assetName", assetName);
+                e.put("assetSize", assetSize);
+                e.put("publishedAt", info.publishedAt);
+                if (!digest.isEmpty()) {
+                    e.put("assetDigest", digest);
+                }
                 emit(e);
                 return;
             }
-            if (TextUtils.isEmpty(assetUrl)) {
-                emitError("release_missing_apk", tr("最新版本没有提供 APK 安装包，请稍后再试。", "The latest release does not include an APK package. Please try again later."), userInitiated);
+            if (compareVersions(highestVersion, current) <= 0) {
+                JSONObject e = event("none");
+                e.put("userInitiated", userInitiated);
+                e.put("latestVersion", highestVersion);
+                emit(e);
                 return;
             }
-            if (!assetUrl.startsWith("https://")) {
-                emitError("release_insecure_url", tr("更新地址不是安全的 HTTPS 地址。", "The update URL is not a secure HTTPS address."), userInitiated);
-                return;
-            }
-            if (assetSize > MAX_APK_BYTES) {
-                emitError("release_package_too_large", tr("更新包体积异常，已停止下载。", "The update package is too large. The download has been stopped."), userInitiated);
-                return;
-            }
-            latestVersion = version;
-            latestTag = tag;
-            latestNotes = notes;
-            latestAssetUrl = assetUrl;
-            latestAssetName = assetName;
-            latestAssetSize = assetSize;
-            latestPublishedAt = release.optString("published_at", "");
-            hasDownloaded = false;
-            clearDownloadFiles();
-            JSONObject e = event("available");
-            e.put("userInitiated", userInitiated);
-            e.put("latestVersion", version);
-            e.put("tag", tag);
-            e.put("notes", notes);
-            e.put("assetName", assetName);
-            e.put("assetSize", assetSize);
-            e.put("publishedAt", latestPublishedAt);
-            emit(e);
+            emitError("release_missing_apk", tr("最新版本没有提供 APK 安装包，请稍后再试。", "The latest release does not include an APK package. Please try again later."), userInitiated);
         } catch (Exception e) {
             emitError(checkFailureCode(e), friendlyError(e), userInitiated);
         } finally {
@@ -276,6 +353,116 @@ final class UpdateManager {
                 conn.disconnect();
             }
         }
+    }
+
+    private static JSONArray parseReleases(String body) throws Exception {
+        String trimmed = body == null ? "" : body.trim();
+        if (trimmed.startsWith("[")) {
+            return new JSONArray(trimmed);
+        }
+        return new JSONArray().put(new JSONObject(trimmed));
+    }
+
+    private static String stringField(JSONObject object, String key) {
+        if (object == null) {
+            return "";
+        }
+        Object value = object.opt(key);
+        return value instanceof String ? (String) value : "";
+    }
+
+    private static boolean isRecognizableVersion(String version) {
+        if (version == null || version.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < version.length(); i++) {
+            if (Character.isDigit(version.charAt(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static JSONObject selectApkAsset(JSONObject release, String version) {
+        JSONArray assets = release.optJSONArray("assets");
+        if (assets == null) {
+            return null;
+        }
+        String preferredName = "Quilldove-v" + version + ".apk";
+        JSONObject firstSafe = null;
+        JSONObject preferred = null;
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject asset = assets.optJSONObject(i);
+            if (asset == null) {
+                continue;
+            }
+            String name = stringField(asset, "name").trim();
+            if (name.isEmpty()) {
+                continue;
+            }
+            String lower = name.toLowerCase(Locale.ROOT);
+            if (!lower.endsWith(".apk")) {
+                continue;
+            }
+            if (lower.contains("source") || lower.contains("unsigned") || lower.contains("candidate") || lower.contains("debug")) {
+                continue;
+            }
+            if (firstSafe == null) {
+                firstSafe = asset;
+            }
+            if (name.equalsIgnoreCase(preferredName)) {
+                preferred = asset;
+                break;
+            }
+        }
+        return preferred != null ? preferred : firstSafe;
+    }
+
+    private static boolean hasTrustedAuthority(URL url) {
+        if (url == null) {
+            return false;
+        }
+        String userInfo = url.getUserInfo();
+        if (userInfo != null && !userInfo.isEmpty()) {
+            return false;
+        }
+        int port = url.getPort();
+        return port == -1 || port == 443;
+    }
+
+    private static boolean isOfficialAssetUrl(URL url) {
+        if (url == null || !"https".equalsIgnoreCase(url.getProtocol())) {
+            return false;
+        }
+        if (!hasTrustedAuthority(url)) {
+            return false;
+        }
+        if (!"github.com".equalsIgnoreCase(url.getHost())) {
+            return false;
+        }
+        String path = url.getPath();
+        if (path == null) {
+            return false;
+        }
+        if (!path.regionMatches(true, 0, OFFICIAL_DOWNLOAD_PREFIX, 0, OFFICIAL_DOWNLOAD_PREFIX.length())) {
+            return false;
+        }
+        return !path.contains("/../") && !path.endsWith("/..");
+    }
+
+    private static boolean isAllowedRedirectUrl(URL url) {
+        if (url == null || !"https".equalsIgnoreCase(url.getProtocol())) {
+            return false;
+        }
+        if (!hasTrustedAuthority(url)) {
+            return false;
+        }
+        String host = url.getHost();
+        if (host == null) {
+            return false;
+        }
+        host = host.toLowerCase(Locale.ROOT);
+        return "github.com".equals(host) || "www.github.com".equals(host) || host.endsWith(".githubusercontent.com");
     }
 
     private HttpURLConnection openJson(URL url) throws IOException {
@@ -415,6 +602,20 @@ final class UpdateManager {
         HttpURLConnection conn = null;
         File tmp = null;
         try {
+            if (TextUtils.isEmpty(this.latestAssetUrl)) {
+                throw new UpdateFailure("download_not_ready", tr("请先检查更新。", "Check for updates first."));
+            }
+            final long declaredSize = this.latestAssetSize;
+            if (declaredSize <= 0L) {
+                throw new UpdateFailure("release_invalid_asset_size", tr("该版本的安装包体积信息异常，已停止更新。", "The release's APK size is invalid. The update has been stopped."));
+            }
+            if (declaredSize > MAX_APK_BYTES) {
+                throw new UpdateFailure("download_package_too_large", tr("更新安装包体积异常，已取消下载。", "The update package is too large. The download was cancelled."));
+            }
+            final String declaredDigest = this.latestAssetDigest == null ? "" : this.latestAssetDigest;
+            if (!declaredDigest.isEmpty() && !SHA256_DIGEST.matcher(declaredDigest).matches()) {
+                throw new UpdateFailure("release_invalid_digest", tr("该版本的安装包摘要格式无效，已停止更新。", "The release's APK digest is invalid. The update has been stopped."));
+            }
             File dir = new File(this.context.getCacheDir(), "updates");
             if (!dir.isDirectory() && !dir.mkdirs()) {
                 throw new UpdateFailure("download_cache_dir", tr("无法创建更新缓存目录。", "Unable to create the update cache directory."));
@@ -423,6 +624,12 @@ final class UpdateManager {
             tmp = new File(dir, "quilldove-update.apk.part");
             clearDownloadFiles();
             URL url = new URL(this.latestAssetUrl);
+            if (!"https".equalsIgnoreCase(url.getProtocol())) {
+                throw new UpdateFailure("download_insecure_url", tr("下载地址必须使用 HTTPS。", "The download URL must use HTTPS."));
+            }
+            if (!isOfficialAssetUrl(url)) {
+                throw new UpdateFailure("download_untrusted_url", tr("下载地址不是可信的 GitHub 官方地址，已取消下载。", "The download address is not a trusted official GitHub address. The download was cancelled."));
+            }
             int redirects = 0;
             while (true) {
                 conn = (HttpURLConnection) url.openConnection();
@@ -439,10 +646,19 @@ final class UpdateManager {
                     if (location == null || ++redirects > 6) {
                         throw new UpdateFailure("download_bad_redirect", tr("下载失败：重定向异常。", "Download failed: unexpected redirect."));
                     }
-                    url = new URL(url, location);
-                    if (!"https".equalsIgnoreCase(url.getProtocol())) {
+                    URL next;
+                    try {
+                        next = new URL(url, location);
+                    } catch (Exception malformed) {
+                        throw new UpdateFailure("download_bad_redirect", tr("下载失败：重定向异常。", "Download failed: unexpected redirect."));
+                    }
+                    if (!"https".equalsIgnoreCase(next.getProtocol())) {
                         throw new UpdateFailure("download_insecure_url", tr("下载地址必须使用 HTTPS。", "The download URL must use HTTPS."));
                     }
+                    if (!isAllowedRedirectUrl(next)) {
+                        throw new UpdateFailure("download_untrusted_url", tr("下载被重定向到不受信任的地址，已取消下载。", "The download was redirected to an untrusted address. The download was cancelled."));
+                    }
+                    url = next;
                     continue;
                 }
                 if (code != 200) {
@@ -453,6 +669,9 @@ final class UpdateManager {
             long total = conn.getContentLengthLong();
             if (total > MAX_APK_BYTES) {
                 throw new UpdateFailure("download_package_too_large", tr("更新安装包体积异常，已取消下载。", "The update package is too large. The download was cancelled."));
+            }
+            if (total > 0 && total != declaredSize) {
+                throw new UpdateFailure("download_size_mismatch", tr("下载的安装包大小与 Release 声明不一致，已取消下载。", "The downloaded package size does not match the size declared in the release. The download was cancelled."));
             }
             InputStream in = conn.getInputStream();
             FileOutputStream out = new FileOutputStream(tmp);
@@ -470,19 +689,20 @@ final class UpdateManager {
                     if (got > MAX_APK_BYTES) {
                         throw new UpdateFailure("download_package_too_large", tr("更新安装包体积异常，已取消下载。", "The update package is too large. The download was cancelled."));
                     }
+                    if (got > declaredSize) {
+                        throw new UpdateFailure("download_size_mismatch", tr("下载的安装包大小与 Release 声明不一致，已取消下载。", "The downloaded package size does not match the size declared in the release. The download was cancelled."));
+                    }
                     out.write(buf, 0, n);
                     long now = System.currentTimeMillis();
-                    if (total > 0) {
-                        int pct = (int) Math.min(100L, (got * 100L) / total);
-                        if (pct >= lastPercent + 2 || now - lastEmit > 500) {
-                            lastPercent = pct;
-                            lastEmit = now;
-                            JSONObject e = event("downloading");
-                            e.put("progress", pct);
-                            e.put("downloaded", got);
-                            e.put("total", total);
-                            emit(e);
-                        }
+                    int pct = (int) Math.min(100L, (got * 100L) / declaredSize);
+                    if (pct >= lastPercent + 2 || now - lastEmit > 500) {
+                        lastPercent = pct;
+                        lastEmit = now;
+                        JSONObject e = event("downloading");
+                        e.put("progress", pct);
+                        e.put("downloaded", got);
+                        e.put("total", declaredSize);
+                        emit(e);
                     }
                 }
                 out.flush();
@@ -500,6 +720,9 @@ final class UpdateManager {
                 throw new UpdateFailure("download_empty", tr("下载失败：安装包为空。", "Download failed: the package is empty."));
             }
             if (total > 0 && got != total) {
+                throw new UpdateFailure("download_incomplete", tr("下载不完整，请重试。", "The download is incomplete. Please try again."));
+            }
+            if (got != declaredSize) {
                 throw new UpdateFailure("download_incomplete", tr("下载不完整，请重试。", "The download is incomplete. Please try again."));
             }
             if (this.cancelDownload) {
@@ -575,6 +798,73 @@ final class UpdateManager {
         } catch (Exception ignored) {
         }
         this.hasDownloaded = false;
+        this.pendingInstallAfterPermission = false;
+    }
+
+    private void clearReleaseState() {
+        this.latestVersion = null;
+        this.latestTag = null;
+        this.latestNotes = null;
+        this.latestAssetUrl = null;
+        this.latestAssetName = null;
+        this.latestPublishedAt = null;
+        this.latestAssetSize = 0L;
+        this.latestAssetDigest = "";
+        clearDownloadFiles();
+    }
+
+    private static String sha256Hex(File file) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        FileInputStream in = new FileInputStream(file);
+        try {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                md.update(buf, 0, n);
+            }
+        } finally {
+            try {
+                in.close();
+            } catch (Exception ignored) {
+            }
+        }
+        byte[] digest = md.digest();
+        char[] out = new char[digest.length * 2];
+        for (int i = 0; i < digest.length; i++) {
+            int v = digest[i] & 0xFF;
+            out[i * 2] = HEX_DIGITS[v >>> 4];
+            out[i * 2 + 1] = HEX_DIGITS[v & 0x0F];
+        }
+        return new String(out);
+    }
+
+    private void verifyFileDigest(File file) throws Exception {
+        String expected = this.latestAssetDigest;
+        if (TextUtils.isEmpty(expected)) {
+            return;
+        }
+        if (!SHA256_DIGEST.matcher(expected).matches()) {
+            throw new UpdateFailure("release_invalid_digest", tr("该版本的安装包摘要格式无效，已停止更新。", "The release's APK digest is invalid. The update has been stopped."));
+        }
+        String actual = "sha256:" + sha256Hex(file);
+        if (!actual.equalsIgnoreCase(expected)) {
+            throw new UpdateFailure("apk_digest_mismatch", tr("下载的安装包与 Release 公布的 SHA-256 摘要不一致，已取消安装。", "The downloaded package does not match the SHA-256 digest published in the release. Installation cancelled."));
+        }
+    }
+
+    private void verifyCachedApkForInstall(File file) throws Exception {
+        if (file == null || !file.isFile()) {
+            throw new UpdateFailure("apk_missing", tr("更新安装包已不存在，请重新下载。", "The update package no longer exists. Please download it again."));
+        }
+        long length = file.length();
+        if (length <= 0L || length > MAX_APK_BYTES) {
+            throw new UpdateFailure("apk_size_mismatch", tr("更新安装包大小异常，请重新下载。", "The update package has an unexpected size. Please download it again."));
+        }
+        if (this.latestAssetSize <= 0L || length != this.latestAssetSize) {
+            throw new UpdateFailure("apk_size_mismatch", tr("更新安装包大小与 Release 声明不一致，请重新下载。", "The update package size does not match the size declared in the release. Please download it again."));
+        }
+        verifyFileDigest(file);
+        verifyDownloadedApk(file);
     }
 
     void cancelDownload() {
@@ -601,6 +891,7 @@ final class UpdateManager {
     }
 
     private PackageInfo verifyDownloadedApk(File file) throws Exception {
+        verifyFileDigest(file);
         PackageManager pm = this.context.getPackageManager();
         int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
         PackageInfo archive = pm.getPackageArchiveInfo(file.getAbsolutePath(), flags);
@@ -609,6 +900,11 @@ final class UpdateManager {
         }
         if (!this.context.getPackageName().equals(archive.packageName)) {
             throw new UpdateFailure("apk_wrong_package", tr("下载的安装包不属于Quilldove。", "The downloaded package is not a Quilldove package."));
+        }
+        String expectedVersion = this.latestVersion;
+        String archiveVersion = archive.versionName == null ? "" : normalizeVersion(archive.versionName);
+        if (TextUtils.isEmpty(expectedVersion) || !isRecognizableVersion(archiveVersion) || compareVersions(archiveVersion, expectedVersion) != 0) {
+            throw new UpdateFailure("apk_version_mismatch", tr("下载的安装包版本与 Release 声明不一致，已取消安装。", "The downloaded package version does not match the version declared in the release. Installation cancelled."));
         }
         long archiveCode = Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode;
         if (archiveCode <= currentVersionCode()) {
@@ -636,8 +932,13 @@ final class UpdateManager {
             @Override
             public void run() {
                 File apk = UpdateFileProvider.downloadedApk(context);
-                if (!hasDownloaded || !apk.isFile()) {
+                if (!hasDownloaded) {
                     emitError("install_not_ready", tr("还没有下载好更新安装包，请先下载。", "The update package has not been downloaded yet. Download it first."), true);
+                    return;
+                }
+                if (!apk.isFile() || apk.length() <= 0L) {
+                    clearDownloadFiles();
+                    emitError("install_verification_failed", tr("更新安装包校验失败，请重新下载后再安装。", "The update package failed verification. Download it again before installing."), true);
                     return;
                 }
                 if (!canInstallPackages()) {
@@ -654,11 +955,61 @@ final class UpdateManager {
                         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                         activity.startActivity(i);
                     } catch (Exception ex) {
+                        pendingInstallAfterPermission = false;
                         emitError("install_permission_settings_failed", tr("无法打开“安装未知应用”设置，请手动授权后重试。", "Unable to open the “Install unknown apps” settings. Grant permission manually and try again."), true);
                     }
                     return;
                 }
-                startInstaller(apk);
+                startInstallVerification();
+            }
+        });
+    }
+
+    private void startInstallVerification() {
+        if (this.verifyingInstall) {
+            return;
+        }
+        this.verifyingInstall = true;
+        this.executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                final File apk = UpdateFileProvider.downloadedApk(context);
+                try {
+                    if (!hasDownloaded) {
+                        throw new UpdateFailure("install_not_ready", tr("还没有下载好更新安装包，请先下载。", "The update package has not been downloaded yet. Download it first."));
+                    }
+                    verifyCachedApkForInstall(apk);
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                if (!hasDownloaded || !apk.isFile() || apk.length() != latestAssetSize) {
+                                    clearDownloadFiles();
+                                    emitError("install_verification_failed", tr("更新安装包校验失败，请重新下载后再安装。", "The update package failed verification. Download it again before installing."), true);
+                                    return;
+                                }
+                                startInstaller(apk);
+                            } finally {
+                                verifyingInstall = false;
+                            }
+                        }
+                    });
+                } catch (Exception e) {
+                    verifyingInstall = false;
+                    final String code = e instanceof UpdateFailure ? ((UpdateFailure) e).code : "install_verification_failed";
+                    final boolean notReady = "install_not_ready".equals(code);
+                    clearDownloadFiles();
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (notReady) {
+                                emitError("install_not_ready", tr("还没有下载好更新安装包，请先下载。", "The update package has not been downloaded yet. Download it first."), true);
+                            } else {
+                                emitError("install_verification_failed", tr("更新安装包校验失败，请重新下载后再安装。", "The update package failed verification. Download it again before installing."), true);
+                            }
+                        }
+                    });
+                }
             }
         });
     }
@@ -688,10 +1039,11 @@ final class UpdateManager {
             this.mainHandler.post(new Runnable() {
                 @Override
                 public void run() {
-                    File apk = UpdateFileProvider.downloadedApk(context);
-                    if (hasDownloaded && apk.isFile()) {
-                        startInstaller(apk);
+                    if (!hasDownloaded) {
+                        emitError("install_not_ready", tr("还没有下载好更新安装包，请先下载。", "The update package has not been downloaded yet. Download it first."), true);
+                        return;
                     }
+                    startInstallVerification();
                 }
             });
         }

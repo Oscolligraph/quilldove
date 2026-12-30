@@ -89,6 +89,14 @@
         </section>
       </nav>
       <div class="sidebar-foot sidebar-foot-rich">
+        <button id="profileCard" class="profile-card" type="button" aria-haspopup="dialog">
+          <span id="profileCardAvatar" class="profile-avatar profile-avatar-sm" aria-hidden="true"></span>
+          <span class="profile-card-text">
+            <span id="profileCardName" class="profile-card-name"></span>
+            <span class="profile-card-sub">本地资料，仅保存在此设备</span>
+          </span>
+          <svg class="profile-card-chevron icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+        </button>
         <div class="sidebar-foot-main">
           <svg class="icon" aria-hidden="true"><use href="#i-shield-check"></use></svg>
           <span>本地优先 · 文字只属于你</span>
@@ -99,7 +107,7 @@
             <span>检查更新</span>
             <span id="updateBadge" class="update-badge" role="status" aria-label="发现新版本" hidden></span>
           </button>
-<span class="side-version">v2.3.1</span>
+<span class="side-version">v2.4.0</span>
         </div>
       </div>
     </aside>
@@ -424,6 +432,54 @@
     </section>
   </div>
 
+  <div id="profileOverlay" class="overlay sheet-overlay" hidden>
+    <div class="overlay-backdrop" data-profile-close></div>
+    <section id="profileDialog" class="appearance-sheet profile-sheet" role="dialog" aria-modal="true" aria-labelledby="profileHeading" tabindex="-1">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <div>
+          <div class="panel-eyebrow">PROFILE</div>
+          <h2 id="profileHeading">个人资料</h2>
+        </div>
+        <button id="profileCloseBtn" class="icon-btn" type="button" data-profile-close aria-label="关闭个人资料">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <div class="sheet-body profile-body">
+        <p class="profile-intro">个人资料只保存在此设备。昵称和头像仅作为本机显示，不会上传、不会联网，也不关联任何账号。</p>
+        <div class="setting-group profile-avatar-group">
+          <div class="setting-label">头像</div>
+          <div class="profile-avatar-row">
+            <div id="profileAvatarPreview" class="profile-avatar profile-avatar-lg" role="img" aria-label="头像预览"></div>
+            <div class="profile-avatar-actions">
+              <button id="profilePickAvatar" class="btn btn-secondary btn-sm profile-pick-btn" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-image"></use></svg>
+                <span id="profilePickLabel">选择本地图片</span>
+                <span id="profilePickBusy" hidden>处理中…</span>
+              </button>
+              <button id="profileClearAvatar" class="btn btn-secondary btn-sm profile-clear-btn" type="button" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg>
+                <span>恢复默认头像</span>
+              </button>
+            </div>
+          </div>
+          <input id="profileAvatarInput" class="profile-file-input" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
+          <p id="profileAvatarError" class="profile-inline-error" role="alert" hidden></p>
+          <p class="profile-hint">图片仅在本机裁切并保存，不会上传或联网。</p>
+        </div>
+        <div class="setting-group">
+          <label class="setting-label profile-nickname-label" for="profileNicknameInput">昵称</label>
+          <input id="profileNicknameInput" class="profile-nickname-input" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空时使用默认昵称" aria-describedby="profileNicknameHint">
+          <p id="profileNicknameHint" class="profile-hint">最多 24 个字符；留空时使用默认昵称。</p>
+        </div>
+        <div class="profile-actions">
+          <button id="profileCancelBtn" class="btn btn-secondary" type="button">取消</button>
+          <button id="profileSaveBtn" class="btn btn-primary" type="button">保存</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <div id="exportOverlay" class="overlay sheet-overlay export-overlay" hidden>
     <div class="overlay-backdrop" data-export-close></div>
     <section class="appearance-sheet export-sheet" role="dialog" aria-modal="true" aria-labelledby="exportHeading">
@@ -558,10 +614,12 @@
 
   <script src="js/i18n.js"></script>
   <script src="js/i18n-app.js"></script>
+  <script src="js/i18n-profile.js"></script>
   <script src="js/vendor.js"></script>
   <script src="js/render-core.js"></script>
   <script src="js/export-ui.js"></script>
   <script src="js/i18n-export-ui.js"></script>
+  <script src="js/profile.js"></script>
   <script src="js/app.js"></script>
   <script src="js/editor.js"></script>
   <script src="js/i18n-editor.js"></script>

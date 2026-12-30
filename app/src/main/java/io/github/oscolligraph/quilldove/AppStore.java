@@ -46,6 +46,8 @@ final class AppStore {
     private static final int MAX_ENTRIES_PER_SCAN = 20000;
     private static final int MAX_RECENTS = 20;
     private static final int MAX_DEPTH = 24;
+    static final int MAX_PROFILE_NICKNAME_CHARS = 24;
+    static final int MAX_PROFILE_AVATAR_CHARS = 300 * 1024;
     private static final String PREFS = "quilldove_store";
     private static final String[] DOC_COLS = {"document_id", "_display_name", "mime_type", "_size", "last_modified"};
     private static final String[] META_COLS = {"_display_name", "_size", "last_modified", "mime_type"};
@@ -151,6 +153,72 @@ final class AppStore {
 
     // ------------------------------------------------------------------ settings
 
+    /**
+     * Local profile: an optional display nickname and a localStorage-only raster avatar.
+     * Unknown/missing fields fall back to the defaults so older settings JSON keeps loading.
+     */
+    private static JSONObject sanitizeProfile(JSONObject input) {
+        JSONObject out = new JSONObject();
+        String nickname = "";
+        String avatar = "";
+        JSONObject src = input == null ? new JSONObject() : input;
+        Object rawNickname = src.opt("nickname");
+        if (rawNickname instanceof String) {
+            String trimmed = ((String) rawNickname).trim();
+            int count = Math.min(MAX_PROFILE_NICKNAME_CHARS, trimmed.codePointCount(0, trimmed.length()));
+            nickname = trimmed.substring(0, trimmed.offsetByCodePoints(0, count));
+        }
+        Object rawAvatar = src.opt("avatarDataUrl");
+        if (rawAvatar instanceof String) {
+            String candidate = ((String) rawAvatar).trim();
+            if (candidate.length() <= MAX_PROFILE_AVATAR_CHARS && isAllowedAvatarDataUrl(candidate)) {
+                avatar = candidate;
+            }
+        }
+        try {
+            out.put("nickname", nickname);
+            out.put("avatarDataUrl", avatar);
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    /** Only canvas-exported raster avatars (JPEG/PNG data URLs) are ever persisted. */
+    private static boolean isAllowedAvatarDataUrl(String value) {
+        String payload;
+        if (value.startsWith("data:image/jpeg;base64,")) {
+            payload = value.substring("data:image/jpeg;base64,".length());
+        } else if (value.startsWith("data:image/png;base64,")) {
+            payload = value.substring("data:image/png;base64,".length());
+        } else {
+            return false;
+        }
+        if (payload.isEmpty()) {
+            return false;
+        }
+        int dataChars = 0;
+        int padding = 0;
+        for (int i = 0; i < payload.length(); i++) {
+            char c = payload.charAt(i);
+            if (c == '=') {
+                padding++;
+                if (padding > 2) {
+                    return false;
+                }
+                continue;
+            }
+            if (padding > 0) {
+                return false;
+            }
+            boolean ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/';
+            if (!ok) {
+                return false;
+            }
+            dataChars++;
+        }
+        return dataChars > 0;
+    }
+
     private JSONObject sanitizeSettings(JSONObject input) {
         JSONObject out = new JSONObject();
         JSONObject src = input == null ? new JSONObject() : input;
@@ -171,6 +239,7 @@ final class AppStore {
             out.put("accent", accent);
             out.put("fontSize", fontSize);
             out.put("fontFamily", fontFamily);
+            out.put("profile", sanitizeProfile(src.optJSONObject("profile")));
         } catch (Exception ignored) {
         }
         return out;

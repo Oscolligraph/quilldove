@@ -380,6 +380,7 @@
   async function resolveImages(records, payload, t) {
     const folderId = payload.folderId || '';
     const relativePath = payload.relativePath || '';
+    const desktopStandalone = document.documentElement.getAttribute('data-desktop') === 'true';
     await Promise.all(records.map(async function (rec) {
       const img = rec.img;
       let dataUrl = '';
@@ -387,7 +388,7 @@
       if (/^data:/i.test(rec.rawSrc)) {
         dataUrl = rec.rawSrc;
       } else {
-        if (!folderId) {
+        if (!folderId && !desktopStandalone) {
           reason = t('从文件夹打开文档后才能显示本地图片');
         } else {
           let cleanSrc = rec.rawSrc;

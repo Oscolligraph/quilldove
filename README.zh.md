@@ -4,12 +4,13 @@
 
 [English](README.md) · 简体中文
 
-**本地优先的 Android Markdown 读写工具**
+**本地优先的 Android / Windows Markdown 读写工具**
 
 把字写下来，让心静下来。
 
 [![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#下载与安装)
-[![Version](https://img.shields.io/badge/version-2.3.1-B54832)](CHANGELOG.md)
+[![Platform](https://img.shields.io/badge/Windows-10%2022H2%2B%20x64-0078D4?logo=windows11&logoColor=white)](#下载与安装)
+[![Version](https://img.shields.io/badge/version-2.4.0-B54832)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-2F6D5A)](LICENSE)
 [![No account](https://img.shields.io/badge/account-not%20required-777777)](#隐私与权限)
 
@@ -24,7 +25,7 @@
 
 ## 这是什么
 
-Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
+Quilldove 是一个运行在 Android 手机、平板与 Windows 电脑上的 Markdown 工具：
 既能像阅读器一样安静地读，也能像轻量 Typora 一样直接写。没有账号、没有云同步、没有统计埋点；
 阅读、编辑、保存、本地图片与文件夹授权都只发生在设备上。
 
@@ -32,7 +33,8 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 本地写回和应用内检查更新；2.1 新增把整篇 Markdown 排成清晰 PNG 长图、在应用内直接导出保存的能力；
 2.2 进一步让长行内代码在版心内自动换行，把超过单张高度上限的长图按安全边界自动分成多张，并默认保存到系统相册；
 2.3 加入可编辑的 Word（`.docx`）与可搜索的 PDF 文档导出（均为 A4 纵向），并修复“跟随系统”外观不随系统深浅变化的问题；
-2.3.1 新增中英双语界面，默认简体中文，可在设置中即时切换为 English。
+2.3.1 新增中英双语界面，默认简体中文，可在设置中即时切换为 English；
+2.4.0 新增 Windows 桌面版（与 Android 共用界面和渲染核心）、本地昵称与头像，并加固两端更新系统。
 
 ## 特性
 
@@ -59,8 +61,10 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
   首页、阅读、编辑、设置、导出与更新等应用自有界面文案及提示随语言切换；你的文档标题、正文、输入内容、文件名和文件夹名不会被翻译。
   系统文件选择器等平台界面文案仍由 Android 系统决定。
 - **没有网络也能用**：除“检查更新”外，应用不会发起网络请求；WebView 层禁止加载外部脚本、样式、图片和字体。
-- **应用内更新**：手动或启动时检查 GitHub Releases，展示更新说明、下载安装包，安装前校验应用归属、版本号和签名证书。
+- **本地昵称与头像**：点击侧栏 / 抽屉底部资料卡，可设置仅保存在本机的昵称（最多 24 个字符）和本地头像（方形裁切），可恢复默认；不联网、不关联账号。
+- **应用内更新**：手动或启动时检查 GitHub Releases，展示更新说明、下载安装包。Android 校验应用归属、版本号、签名与摘要；Windows 读取同一 Release 的 `Quilldove-Update.json`，校验大小与 SHA-256，确认后启动安装器，不静默提权。
 - **为平板和手机都做了适配**：横屏、平板宽屏自动切换为侧边栏布局，手机使用抽屉与底部弹层。
+- **Windows 桌面版**：WinForms + WebView2 外壳，复用 Android 的整套 Web 界面、渲染、编辑、双语、长图 PNG、Word 与 PDF 导出逻辑；提供常驻侧栏、窗口缩放、原生文件 / 文件夹选择器、默认导出目录与重名自动编号。支持 Windows 10 22H2 / Windows 11 x64，提供安装版与便携版（当前未签名）。
 
 ## 界面预览
 
@@ -76,13 +80,14 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 | --- | --- | --- |
 | ![Android 原生阅读](docs/screenshots/android-reader.png) | ![Android 原生编辑器](docs/screenshots/editor-mobile.png) | ![更新面板](docs/screenshots/update-available.png) |
 
-> 说明：`update-available.png` 使用测试桥接展示更新流程的 UI，图中版本不一定对应当前可下载版本；当前公开 Release 版本为
-> v2.3.1，是否可更新取决于仓库是否已发布更高版本的 Release。截图中的书目、文本均为演示内容。
+> 说明：`update-available.png` 使用测试桥接展示更新流程的 UI，图中版本不一定对应当前可下载版本；截至 2026-12-30 本地完成 2.4.0 构建时，
+> 远端公开 Release 仍为 v2.3.1，是否可更新取决于仓库是否已发布更高版本的 Release。截图中的书目、文本均为演示内容。
 
 ## 下载与安装
 
-正式版 APK 仅通过 **GitHub Releases** 分发：<https://github.com/Oscolligraph/quilldove/releases/latest>。
-仓库不提交 APK；下载后可用 [`release/SHA256SUMS.txt`](release/SHA256SUMS.txt) 核对当前版本的 SHA-256。若 Releases 中暂时没有正式版，可从下文「从源码构建」自行构建。
+正式版安装包通过 **GitHub Releases** 分发：<https://github.com/Oscolligraph/quilldove/releases/latest>。
+仓库不提交 APK 与 Windows 二进制安装包；下载后可用发布目录中的 `SHA256SUMS.txt` 核对 SHA-256。2.4.0 的本地签名 / 打包产物已准备完成，
+但当前尚未推送到远端 Release；本地交付清单见 [`release/windows/README.md`](release/windows/README.md)、仓库内被忽略的本地暂存目录 `release/` 与 `release/windows/`，旧版 Android 包见仓库外的 `Quilldove-历史版本归档/`。
 
 安装步骤：
 
@@ -94,6 +99,14 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 
 更细的安装、文件授权和常见问题见 [用户指南](docs/USER_GUIDE.md)。
 
+### Windows 桌面版
+
+- **要求**：Windows 10 22H2（build 19045）或 Windows 11，x64；需要 Microsoft Edge WebView2 Runtime（Win10/11 通常已自带，也可从微软官网安装 Evergreen Runtime）。
+- **安装版**：`Quilldove-Setup-2.4.0-win-x64.exe`，按向导安装，可选桌面快捷方式；默认安装到 `%LOCALAPPDATA%\Programs\Quilldove`。
+- **便携版**：`Quilldove-2.4.0-win-x64-portable.zip`，解压后进入 `Quilldove-2.4.0-win-x64-portable` 文件夹运行 `Quilldove.exe`，数据写在程序旁 `data\` 目录，可整目录移动。
+- **校验**：参考 [`release/windows/SHA256SUMS.txt`](release/windows/SHA256SUMS.txt) 与 [`release/windows/README.md`](release/windows/README.md)；安装包未做商业代码签名，首次运行可能出现 SmartScreen 提示。
+- 桌面端的构建、数据目录、桥接协议与已知边界详见 [`desktop/README.md`](desktop/README.md)。
+
 ## 快速上手
 
 1. **直接读**：首页 →「打开文件」选择一个 `.md / .markdown / .mdown / .mkd` 文件。
@@ -104,6 +117,8 @@ Quilldove 是一个运行在 Android 手机和平板上的 Markdown 工具：
 5. **切换界面语言**：右上角 `Aa` →「界面语言」选择「简体中文」或「English」。切换立即生效并自动保存，下次启动继续沿用。
 6. **检查更新**：侧边栏 / 抽屉底部「检查更新」。
 7. **导出文档**：阅读页右上角 `…` →「导出文档」，选择长图 PNG、Word 或 PDF。长图可选纸白或当前外观，Android 10+ 直接保存到系统相册 `Pictures/Quilldove`，超长文档自动分成按序号命名的多张；Word / PDF 固定 A4 白底黑字，Android 10+ 保存到 `Download/Quilldove`，重名自动编号。Android 8/9 走系统保存选择器。
+    Windows 版默认分别保存到 `图片\Quilldove` 与 `文档\Quilldove`，也可在导出面板选择“另存为”；单文件打开时同样能读取同目录相对路径图片。
+8. **本地资料（2.4.0）**：点击侧栏 / 抽屉底部资料卡，设置昵称与本地头像；仅保存在本机，可恢复默认。
 
 想先看看效果，可以把 [`examples/welcome`](examples/welcome) 整个文件夹复制到手机，然后在 Quilldove 中「打开文件夹」，
 里面是一篇可读、可编辑、带封面图、公式、任务列表和 Mermaid 图表的欢迎文档。
@@ -131,7 +146,7 @@ Quilldove开源发布包/
 ├── README.zh.md                  # 中文 README（你正在读的文件）
 ├── LICENSE                       # MIT
 ├── CHANGELOG.md                  # 版本变更记录
-├── VERSION                       # 当前版本号（2.3.1）
+├── VERSION                       # 当前版本号（2.4.0）
 ├── app/src/main/
 │   ├── AndroidManifest.xml
 │   ├── assets/www/               # 原生 HTML/CSS/JS 界面与打包好的离线依赖、字体
@@ -139,7 +154,7 @@ Quilldove开源发布包/
 │   │   ├── export.html           # 长图导出专用离线排版页
 │   │   ├── doc-export.html       # Word / PDF 导出专用离线排版与打印页
 │   │   ├── css/{app,markdown,editor,kaTeX,export,doc-export}.css
-│   │   ├── js/{app,editor,updater,render-core,export,export-ui,doc-export,docx-writer,math-omml}.js
+│   │   ├── js/{app,editor,updater,profile,render-core,export,export-ui,doc-export,docx-writer,math-omml}.js
 │   │   ├── js/i18n.js 与 i18n-*.js   # 中英界面文案运行时与各模块英语词典
 │   │   ├── js/{vendor,mermaid.min}.js
 │   │   └── fonts/, css/fonts/
@@ -160,10 +175,11 @@ Quilldove开源发布包/
 ├── scripts/
 │   ├── build-apk.sh              # 不依赖 Gradle 的可复现 APK 构建脚本
 │   └── add_dex.py
-├── tests/                        # Playwright 冒烟测试（模拟原生桥接）
+├── desktop/                      # Windows 桌面外壳（.NET 10 WinForms + WebView2）、Inno 安装脚本与构建脚本
+├── tests/                        # Playwright 冒烟测试（模拟原生桥接）与资料套件
 ├── examples/welcome/             # 可直接打开 / 编辑的示例文档
 ├── docs/                         # 用户指南、架构说明、隐私说明、界面截图
-├── release/                      # 版本校验值（APK 通过 Releases 分发）
+├── release/                      # 版本校验值与说明；release/windows/ 为 Windows 发布文档、清单与本地产物
 └── .github/                      # CI 工作流、Issue / PR 模板
 ```
 
@@ -182,12 +198,12 @@ Quilldove开源发布包/
 - Bash（Linux / macOS；Windows 使用 Git Bash 或 WSL）
 
 ```bash
-# 无签名构建（输出 release/Quilldove-v2.3.1-unsigned.apk，仅供检查）
+# 无签名构建（输出 release/Quilldove-v2.4.0-unsigned.apk，仅供检查）
 export ANDROID_HOME="$HOME/Android/Sdk"
 export JAVA_HOME=/path/to/jdk-17
 bash scripts/build-apk.sh
 
-# 用发布密钥签名（输出 release/Quilldove-v2.3.1.apk）
+# 用发布密钥签名（输出 release/Quilldove-v2.4.0.apk）
 export QUILLDOVE_KEYSTORE=/secure/path/quilldove-release.p12
 export QUILLDOVE_KS_PASS_FILE=/secure/path/keystore-pass.txt   # 只有密码的文本文件
 export QUILLDOVE_KEY_ALIAS=quilldove                           # 默认值，可省略
@@ -200,6 +216,9 @@ Windows 上如果仓库路径包含中文，请额外把 `BUILD_DIR` 指向一�
 
 在本地构建时请妥善保管签名密钥，不要把它或密码提交到仓库。不想在本地配置环境，也可以把仓库推到 GitHub 后在 Actions 页面下载 CI 构建产物（CI 产物使用一次性测试密钥签名，
 **不能**用于覆盖用户已安装的正式版）。
+
+Windows 桌面版另需 .NET 10 SDK；运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File desktop\build.ps1 -Portable` 可发布自包含 `win-x64` 程序，
+安装 Inno Setup 6 后同一脚本会生成安装包与便携 ZIP。更细的步骤、便携版制作与已知边界见 [`desktop/README.md`](desktop/README.md)。
 
 ## 测试
 
@@ -215,7 +234,12 @@ npm test
 溢出拒绝、长行内代码换行、按安全边界自动分页、超限 / 超页数拒绝与相册保存结果等。截图输出到 `tests/artifacts/`。
 
 `tests/i18n-smoke.mjs` 另外覆盖 8 组中英双语流程：默认中文、设置即时切换与持久化、重载后继承、切换时保留搜索 / 目录 / 滚动位置、
-用户内容不译、编辑器与导出面板英文文案、导出页及文档导出页的语言快照和回退。`npm test` 会依次运行原有与新增的浏览器测试。
+用户内容不译、编辑器与导出面板英文文案、导出页及文档导出页的语言快照和回退。
+`tests/profile-smoke.mjs` 提供 12 组昵称 / 头像检查，`npm test` 会依次运行全部 49 项浏览器检查。
+
+Windows 2.4.0 另在真实 WebView2 桌面窗口完成首页、阅读、本地图片、编辑保存重开、长图 PNG（1080 × 3437 成图检查）、
+Word（DOCX 结构）与 PDF（A4 两页）导出、资料面板、更新面板等验收；安装版与便携版分别验证了启动与数据目录。
+Android 2.4.0 签名包在 Android 15 x86_64 模拟器实测了首页、个人资料保存即时生效及更新面板的真实 GitHub 检查。
 
 2.3 的 Word / PDF 导出与系统主题联动另由仓库外的验收脚本覆盖：浏览器内检查 DOCX 结构、OMML 公式、样式与
 PDF 的 A4 页面、分页、文字搜索和链接；Microsoft Word 16.0 打开原生导出的 DOCX 无修复提示；PyMuPDF 渲染检查
@@ -235,6 +259,7 @@ PDF 页数、A4 页面与内容；Android 15 手机模拟器（1080 × 2400）�
 ## 技术栈与致谢
 
 - Android 原生：Java、WebView、Storage Access Framework、原生 HTTPS 下载实现（`HttpURLConnection`）
+- Windows 原生：C# / .NET 10、WinForms、Microsoft WebView2（共享 Web UI 与导出页）
 - Web 界面：原生 HTML / CSS / JavaScript；自研轻量 `contenteditable` 富文本内核与 Markdown 双向转换；
   渲染基于 markdown-it、highlight.js、KaTeX、Mermaid、DOMPurify；Word 导出使用自研 DOCX 写入器与 MathML→OMML 转换，
   PDF 导出使用 WebView 的 Chromium 打印

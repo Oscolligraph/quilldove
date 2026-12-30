@@ -11,7 +11,7 @@
 - 测试：Node.js 18+，Playwright + 系统 Chrome / Edge（见 `tests/package.json`）。
 
 ```bash
-# Web UI 测试（29 项原有检查 + 8 组双语检查）
+# Web UI 测试（29 项原有检查 + 8 组双语检查 + 12 组本地资料检查，共 49 项）
 cd tests
 npm ci
 npm test
@@ -43,6 +43,8 @@ bash scripts/build-apk.sh
   并同步检查 `export.css` 高度上限（30000 px）、`export.js` 的安全分页（单次最多 20 张，换算与 8 px 安全垫需与真机
   WebView 字形范围相符）、`ExportManager` 的 MediaStore 相册保存 / Android 8–9 回退分支，以及手机 / 平板对话框的可滚动性。
 - 修改更新逻辑（下载、包名 / versionCode / 证书校验）时，请特别说明安全影响，并在真实安装环境中验证升级会保留文档与授权。
+- 修改 Windows 桌面端（`desktop/`）时，保持 `build.ps1`、`test.ps1` 与 `installer/Quilldove.iss` 同步；发布前用
+  `desktop/test.ps1` 重跑 Web 与桌面构建检查，并在真实 WebView2 窗口验证阅读、编辑、导出、资料与更新面板。
 
 ## 隐私与密钥
 

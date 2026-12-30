@@ -156,7 +156,7 @@ try {
   await check('i18n: Chinese default, version and language controls are correct', async () => {
     const st = await page.evaluate(readState);
     await openAppearance();
-    assert(version === '2.3.1', 'VERSION should be 2.3.1, got ' + version);
+    assert(version === '2.4.0', 'VERSION should be 2.4.0, got ' + version);
     assert(st.lang === 'zh-CN', 'html lang: ' + st.lang);
     assert(st.settingsLang === 'zh-CN' && st.i18nLang === 'zh-CN', 'default settings/i18n language');
     assert(st.version === 'v' + version, 'sidebar version: ' + st.version);

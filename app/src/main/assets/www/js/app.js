@@ -8,7 +8,7 @@
 
   const NATIVE = !!(window.Android && typeof window.Android.getBootstrap === 'function');
   const APP_TITLE = 'Quilldove';
-  const APP_VERSION = '2.3.1';
+  const APP_VERSION = '2.4.0';
   const THEME_STORAGE = 'quilldove_settings';
   const WELCOME_STORAGE = 'quilldove_welcomed';
 
@@ -393,7 +393,10 @@
     fontSize = clamp(Math.round(fontSize), 14, 24);
     const fontFamily = src.fontFamily === 'sans' ? 'sans' : 'serif';
     const language = normalizedLanguage(src.language);
-    return { theme: theme, accent: accent, fontSize: fontSize, fontFamily: fontFamily, language: language };
+    const profile = (window.QuilldoveProfile && typeof window.QuilldoveProfile.normalizeProfile === 'function')
+      ? window.QuilldoveProfile.normalizeProfile(src.profile)
+      : { nickname: '', avatarDataUrl: '' };
+    return { theme: theme, accent: accent, fontSize: fontSize, fontFamily: fontFamily, language: language, profile: profile };
   }
 
   // ---------------------------------------------------------------------------
@@ -1027,6 +1030,9 @@
         els.sideFolders.appendChild(btn);
       });
     }
+    if (window.QuilldoveProfile && typeof window.QuilldoveProfile.refresh === 'function') {
+      try { window.QuilldoveProfile.refresh(); } catch (err) { console.error('profile refresh failed', err); }
+    }
   }
 
   function updateWelcomeText(hasData) {
@@ -1358,7 +1364,8 @@
       return;
     }
     const doc = ctx.doc;
-    if (!doc || !doc.folderId) {
+    const desktopStandalone = NATIVE && document.documentElement.getAttribute('data-desktop') === 'true';
+    if (!doc || (!doc.folderId && !desktopStandalone)) {
       finishMissing(T('从文件夹打开文档后才能显示本地图片'), IMAGE_MISSING_LOCAL);
       return;
     }
@@ -1374,7 +1381,7 @@
       return;
     }
     let dataUrl = '';
-    if (NATIVE) dataUrl = String(bridgeCall('loadImageData', doc.folderId, rel) || '');
+    if (NATIVE) dataUrl = String(bridgeCall('loadImageData', doc.folderId || null, rel) || '');
     if (!dataUrl || !/^data:image\//i.test(dataUrl)) {
       finishMissing(T('未找到图片，或无法读取：{path}', { path: rel }), IMAGE_MISSING_LOCAL);
       return;
@@ -2438,7 +2445,8 @@
       if (fragment) scrollToAnchor(fragment, { smooth: true });
       return;
     }
-    if (!doc || !doc.folderId) {
+    const desktopStandalone = NATIVE && document.documentElement.getAttribute('data-desktop') === 'true';
+    if (!doc || (!doc.folderId && !desktopStandalone)) {
       toast(T('这个链接指向其他文件，请先从文件夹中打开当前文档。'));
       return;
     }
@@ -2484,6 +2492,9 @@
   }
 
   function handleBack() {
+    if (window.QuilldoveProfile && typeof window.QuilldoveProfile.handleBack === 'function') {
+      try { if (window.QuilldoveProfile.handleBack() === true) return 'handled'; } catch (err) { console.error('profile back failed', err); }
+    }
     if (window.QuilldoveEditor && typeof window.QuilldoveEditor.handleBack === 'function') {
       try { if (window.QuilldoveEditor.handleBack() === true) return 'handled'; } catch (err) { console.error('editor back failed', err); }
     }
@@ -2935,6 +2946,18 @@
     buildSwatches();
     initMarkdown();
     bindEvents();
+    if (window.QuilldoveProfile && typeof window.QuilldoveProfile.init === 'function') {
+      try {
+        window.QuilldoveProfile.init({
+          getProfile: function () { return settings.profile; },
+          saveProfile: function (profile) {
+            applySettingsPatch({ profile: window.QuilldoveProfile.normalizeProfile(profile) }, { persist: 'now' });
+          },
+          closeDrawer: closeDrawer,
+          toast: toast
+        });
+      } catch (err) { console.error('profile init failed', err); }
+    }
     systemDark = readNativeSystemTheme();
     applyVisualSettings();
     syncAppearanceUI();

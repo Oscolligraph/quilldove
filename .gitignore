@@ -36,3 +36,11 @@ google-services.json
 .build-apk/
 tests/artifacts/
 tests/node_modules/
+
+# Windows desktop builds and bulky local release artifacts
+desktop/out/
+desktop/src/**/bin/
+desktop/src/**/obj/
+desktop/installer/Output/
+release/windows/*.exe
+release/windows/*.zip

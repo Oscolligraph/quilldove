@@ -1,7 +1,7 @@
 # 隐私说明
 
-适用版本：Quilldove 2.3.1（包名 `io.github.oscolligraph.quilldove`）
-最后更新：2026-12-26
+适用版本：Quilldove 2.4.0（Android 包名 `io.github.oscolligraph.quilldove`；Windows 桌面应用 `Quilldove.exe`）
+最后更新：2026-12-30
 
 Quilldove 是本地优先的离线 Markdown 阅读 / 编辑工具。**我们不运营服务器，不收集、不上传、不出售你的文档或个人信息。**
 
@@ -81,7 +81,17 @@ markdown-it 及插件、highlight.js、KaTeX、Mermaid、DOMPurify、Noto Serif 
 - Markdown 中的 HTML 在显示前经 DOMPurify 清理；远程图片不加载，只显示离线占位说明。
 - 请注意：任何本地文件都可能因设备被他人使用、恶意软件或系统备份而暴露；建议为设备设置锁屏，妥善保管私人文稿与发布签名密钥。
 
-## 7. 联系方式与变更
+## 7. Windows 桌面版补充（2.4.0）
+
+- 桌面版是 .NET 10 WinForms + WebView2 的本地应用，不提供账号、云同步、统计或广告。安装版在 `%APPDATA%\Quilldove` 保存设置、最近记录、文件夹库与本地昵称 / 头像；
+  WebView2 用户数据在 `%LOCALAPPDATA%\Quilldove\WebView2`，更新临时文件在 `%LOCALAPPDATA%\Quilldove\updates`，日志在 `%LOCALAPPDATA%\Quilldove\logs`。
+  便携版把上述数据放在程序旁 `data\`（`settings.json`、`library.json`、`window.json`、头像裁切后的本地图片等）。
+- 文档、图片与导出文件只写入用户通过系统选择器选择的位置，或 Windows 默认导出目录 `图片\Quilldove`、`文档\Quilldove`。PNG 长图切片、DOCX 分块、PDF 打印与 Mermaid 临时渲染均在本地进程内完成，不上传内容。
+- 网络只在检查 / 下载更新时由原生代码访问 `api.github.com` 与同一 GitHub Release 的 HTTPS 附件；桌面 WebView2 只加载虚拟 HTTPS 源 `https://quilldove.local/` 内的本地页面，
+  外部链接交给系统默认浏览器，远程脚本 / 样式 / 图片 / 字体不加载。更新清单和安装包会校验版本、大小、SHA-256 与 Release 资产归属；当前安装包未做商业代码签名。
+- 应用不读取与任务无关的个人文件、浏览器凭据、注册表密钥或系统管理员权限；不需要管理员权限，卸载注册项只写入当前用户 HKCU。
+
+## 8. 联系方式与变更
 
 如对本隐私说明有疑问，请通过仓库 Issues（`https://github.com/Oscolligraph/quilldove/issues`）联系维护者；不要在公开 Issue 里粘贴私人文稿或敏感信息。
-如果未来版本新增网络功能（例如云同步）或改变数据处理方式，我们会更新本说明并在 [CHANGELOG.md](../CHANGELOG.md) 中注明。当前 2.3.1 不包含任何云同步或远程分析功能；长图、Word 与 PDF 导出全程离线。
+如果未来版本新增网络功能（例如云同步）或改变数据处理方式，我们会更新本说明并在 [CHANGELOG.md](../CHANGELOG.md) 中注明。当前 2.4.0 不包含任何云同步或远程分析功能；长图、Word 与 PDF 导出全程离线。

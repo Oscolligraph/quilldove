@@ -4,12 +4,13 @@
 
 English · [简体中文](README.zh.md)
 
-**A local-first Markdown reader and writer for Android**
+**A local-first Markdown reader and writer for Android and Windows**
 
 Write it down. Let your mind settle.
 
 [![Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#download-and-installation)
-[![Version](https://img.shields.io/badge/version-2.3.1-B54832)](CHANGELOG.md)
+[![Platform](https://img.shields.io/badge/Windows-10%2022H2%2B%20x64-0078D4?logo=windows11&logoColor=white)](#download-and-installation)
+[![Version](https://img.shields.io/badge/version-2.4.0-B54832)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-2F6D5A)](LICENSE)
 [![No account](https://img.shields.io/badge/account-not%20required-777777)](#privacy-and-permissions)
 
@@ -24,9 +25,9 @@ Write it down. Let your mind settle.
 
 ## What is Quilldove
 
-Quilldove is a Markdown tool for Android phones and tablets: quiet enough to read with, yet direct enough to write with like a lightweight Typora. No account, no cloud sync, no analytics; reading, editing, saving, local images, and folder permissions all stay on your device.
+Quilldove is a Markdown tool for Android phones and tablets and for Windows PCs: quiet enough to read with, yet direct enough to write with like a lightweight Typora. No account, no cloud sync, no analytics; reading, editing, saving, local images, and folder permissions all stay on your device.
 
-It grew out of the 1.0 read-only app "Mojian" (墨笺). Version 2.0 introduced a new name and signing key and added WYSIWYG editing, source mode, local write-back, and in-app update checks. Version 2.1 added long-image PNG export of a whole Markdown document without leaving the app. Version 2.2 made long inline code wrap inside the text column, split long images into multiple images at safe boundaries when they exceeded the per-image height limit, and saved them to the system gallery by default. Version 2.3 added editable Word (`.docx`) and searchable PDF export, both A4 portrait, and fixed "Follow system" appearance not following changes to the system light/dark mode. Version 2.3.1 adds a bilingual Chinese/English interface, defaulting to Simplified Chinese and switchable to English in Settings immediately.
+It grew out of the 1.0 read-only app "Mojian" (墨笺). Version 2.0 introduced a new name and signing key and added WYSIWYG editing, source mode, local write-back, and in-app update checks. Version 2.1 added long-image PNG export of a whole Markdown document without leaving the app. Version 2.2 made long inline code wrap inside the text column, split long images into multiple images at safe boundaries when they exceeded the per-image height limit, and saved them to the system gallery by default. Version 2.3 added editable Word (`.docx`) and searchable PDF export, both A4 portrait, and fixed "Follow system" appearance not following changes to the system light/dark mode. Version 2.3.1 added a bilingual Chinese/English interface, defaulting to Simplified Chinese and switchable to English in Settings immediately. Version 2.4.0 adds a Windows desktop app built on the same web UI and rendering core, on-device nicknames and avatars on both platforms, and hardened update systems.
 
 ## Features
 
@@ -39,8 +40,10 @@ It grew out of the 1.0 read-only app "Mojian" (墨笺). Version 2.0 introduced a
 - **Restrained personalization**: Light / Dark / Follow system (Follow system responds immediately to the system light/dark mode; manual Light or Dark ignores it); six preset accent colors plus a custom accent via hue, saturation, brightness, or HEX; body text sizes 14–24 px; and two body styles, Songti or Heiti. Settings apply immediately and save automatically.
 - **Bilingual Chinese/English interface**: in Reading settings → "Language", choose 简体中文 (default) or English. The interface switches immediately and remembers the choice. App-owned interface text and notifications in the bookshelf, reader, editor, settings, export, and update flows follow the language; your document titles, body text, input, file names, and folder names are never translated. Platform UI such as the system file picker and installer permission sheets still follows Android.
 - **Works without a network**: apart from "Check for updates", the app makes no network requests; the WebView layer is blocked from loading external scripts, stylesheets, images, and fonts.
-- **In-app updates**: checks GitHub Releases manually or on launch, shows release notes, downloads the APK, and verifies application identity, version code, and signing certificate before invoking the installer.
+- **Local nickname and avatar**: click the profile card at the bottom of the sidebar / drawer to set a nickname (up to 24 characters) and a local avatar (cropped square), or restore the default. Profile data stays on this device, is not uploaded, and is not tied to an account.
+- **In-app updates**: checks GitHub Releases manually or on launch and shows release notes. Android verifies application identity, version code, signing certificate, and digest. Windows reads `Quilldove-Update.json` attached to the same Release, verifies size and SHA-256, and starts the installer only after user confirmation, without silent elevation.
 - **Adapted for both tablets and phones**: landscape and large tablet widths automatically switch to a sidebar layout; phones use a drawer and bottom sheets.
+- **Windows desktop app**: a WinForms + WebView2 shell that reuses the shared web UI, renderer, editor, bilingual interface, long-image PNG, Word, and PDF pipelines. It adds a persistent sidebar, resizable window, native file / folder pickers, default export folders and automatic collision numbering. Requires Windows 10 22H2 / Windows 11 x64; an installer and a portable ZIP are provided (currently unsigned).
 
 ## Interface preview
 
@@ -56,11 +59,11 @@ It grew out of the 1.0 read-only app "Mojian" (墨笺). Version 2.0 introduced a
 | --- | --- |
 | ![Native Android reading](docs/screenshots/android-reader.png) | ![Native Android editor](docs/screenshots/editor-mobile.png) | ![Update panel](docs/screenshots/update-available.png) |
 
-> Note: `update-available.png` uses a test bridge to show the update-flow UI, so the version shown in the image is not necessarily the version currently available for download. The current public Release is v2.3.1; whether an update is offered depends on whether the repository has published a newer Release. All book titles and text in the screenshots are demo content.
+> Note: `update-available.png` uses a test bridge to show the update-flow UI, so the version shown in the image is not necessarily the version currently available for download. When the 2.4.0 build was completed locally on 2026-12-30, the latest public Release was still v2.3.1; whether an update is offered depends on whether the repository has published a newer Release. All book titles and text in the screenshots are demo content.
 
 ## Download and installation
 
-Official APKs are distributed only through **GitHub Releases**: <https://github.com/Oscolligraph/quilldove/releases/latest>. The repository does not commit APK files. After downloading, verify the SHA-256 of the current version with [`release/SHA256SUMS.txt`](release/SHA256SUMS.txt). If Releases does not yet contain an official build, you can build from source as described under "Building from source" below.
+Official builds are distributed through **GitHub Releases**: <https://github.com/Oscolligraph/quilldove/releases/latest>. The repository does not commit APK or Windows binary installers. After downloading, verify the SHA-256 with the `SHA256SUMS.txt` in the matching release folder. The locally signed and packaged 2.4.0 artifacts are ready, but have not yet been pushed to a remote Release at the time of writing; see [`release/windows/README.md`](release/windows/README.md), the ignored local staging directories `release/` and `release/windows/`, and the outside-repository archive `Quilldove-历史版本归档/` for older Android packages.
 
 Installation steps:
 
@@ -71,6 +74,14 @@ Installation steps:
 
 See the [user guide](docs/USER_GUIDE.md) for more on installation, file permissions, and troubleshooting.
 
+### Windows desktop version
+
+- **Requirements**: Windows 10 22H2 (build 19045) or Windows 11, x64; Microsoft Edge WebView2 Runtime (normally present on Windows 10/11; the Evergreen Runtime is available from Microsoft).
+- **Installer**: `Quilldove-Setup-2.4.0-win-x64.exe`. Follow the wizard; a desktop shortcut is optional. The default install location is `%LOCALAPPDATA%\Programs\Quilldove`.
+- **Portable**: `Quilldove-2.4.0-win-x64-portable.zip`. Extract it, open the `Quilldove-2.4.0-win-x64-portable` folder and run `Quilldove.exe`; data lives in a `data\` folder beside the executable, so the whole directory can be moved.
+- **Verification**: see [`release/windows/SHA256SUMS.txt`](release/windows/SHA256SUMS.txt) and [`release/windows/README.md`](release/windows/README.md). The installer is not commercially code-signed and may trigger a SmartScreen prompt on first launch.
+- See [`desktop/README.md`](desktop/README.md) for desktop build steps, data locations, the bridge contract, and known limits.
+
 ## Quick start
 
 1. **Just read**: Home → "Open file" and choose a `.md / .markdown / .mdown / .mkd` file.
@@ -80,6 +91,8 @@ See the [user guide](docs/USER_GUIDE.md) for more on installation, file permissi
 5. **Change the interface language**: top-right `Aa` → "Language", then choose 简体中文 or English. The change is immediate and saved automatically for the next launch.
 6. **Check for updates**: "Check for updates" at the bottom of the sidebar or drawer.
 7. **Export a document**: reader's top-right `…` → "Export document", then choose Long PNG, Word, or PDF. Long images can use paper white or the current look; Android 10+ saves them directly to the system gallery at `Pictures/Quilldove`, and long documents are split into numbered images. Word / PDF use fixed A4 black-on-white layout and save to `Download/Quilldove` on Android 10+ with automatic numbering on collisions; Android 8/9 uses the system save picker.
+   On Windows the default folders are `Pictures\Quilldove` and `Documents\Quilldove`, and "Save As" is available. A single-file document can also resolve images relative to its own directory.
+8. **Local profile (2.4.0)**: click the profile card at the bottom of the sidebar / drawer to set a nickname and local avatar. They stay on this device and can be reset to defaults.
 
 To preview it first, copy the whole [`examples/welcome`](examples/welcome) folder to your phone and choose "Open folder" in Quilldove. It contains a readable, editable welcome document with a cover image, math, a task list, and a Mermaid diagram.
 
@@ -105,7 +118,7 @@ quilldove/
 ├── README.zh.md                  # Chinese README
 ├── LICENSE                       # MIT
 ├── CHANGELOG.md                  # Version history
-├── VERSION                       # Current version (2.3.1)
+├── VERSION                       # Current version (2.4.0)
 ├── app/src/main/
 │   ├── AndroidManifest.xml
 │   ├── assets/www/               # Native HTML/CSS/JS UI, bundled offline dependencies and fonts
@@ -113,7 +126,7 @@ quilldove/
 │   │   ├── export.html           # Offline layout page for long-image export
 │   │   ├── doc-export.html       # Offline layout and print page for Word / PDF export
 │   │   ├── css/{app,markdown,editor,kaTeX,export,doc-export}.css
-│   │   ├── js/{app,editor,updater,render-core,export,export-ui,doc-export,docx-writer,math-omml}.js
+│   │   ├── js/{app,editor,updater,profile,render-core,export,export-ui,doc-export,docx-writer,math-omml}.js
 │   │   ├── js/i18n.js and i18n-*.js   # Bilingual UI runtime and per-module English dictionaries
 │   │   ├── js/{vendor,mermaid.min}.js
 │   │   └── fonts/, css/fonts/
@@ -134,10 +147,11 @@ quilldove/
 ├── scripts/
 │   ├── build-apk.sh              # Reproducible APK build script that does not need Gradle
 │   └── add_dex.py
-├── tests/                        # Playwright smoke tests (with simulated Android bridge)
+├── desktop/                      # Windows desktop shell (.NET 10 WinForms + WebView2), Inno Setup script, build helper
+├── tests/                        # Playwright smoke tests (with simulated Android bridge) and profile suite
 ├── examples/welcome/             # Sample document ready to open / edit
 ├── docs/                         # User guide, architecture, privacy policy, screenshots
-├── release/                      # Version checksums (APK distributed through Releases)
+├── release/                      # Version notes and checksums; release/windows/ holds Windows release docs, manifest and local artifacts
 └── .github/                      # CI workflows, issue / PR templates
 ```
 
@@ -155,12 +169,12 @@ Requirements:
 - Bash (Linux / macOS; use Git Bash or WSL on Windows)
 
 ```bash
-# Unsigned build (output: release/Quilldove-v2.3.1-unsigned.apk, for inspection only)
+# Unsigned build (output: release/Quilldove-v2.4.0-unsigned.apk, for inspection only)
 export ANDROID_HOME="$HOME/Android/Sdk"
 export JAVA_HOME=/path/to/jdk-17
 bash scripts/build-apk.sh
 
-# Build signed with the release key (output: release/Quilldove-v2.3.1.apk)
+# Build signed with the release key (output: release/Quilldove-v2.4.0.apk)
 export QUILLDOVE_KEYSTORE=/secure/path/quilldove-release.p12
 export QUILLDOVE_KS_PASS_FILE=/secure/path/keystore-pass.txt   # text file containing only the password
 export QUILLDOVE_KEY_ALIAS=quilldove                           # default, can be omitted
@@ -170,6 +184,8 @@ bash scripts/build-apk.sh
 On Windows, if the repository path contains non-ASCII characters, point `BUILD_DIR` at a short ASCII path (for example `C:/Temp/quilldove-build`) and run the script in Git Bash. `scripts/build-apk.sh` accepts version overrides through `VERSION` / `VERSION_CODE`; by default it reads [`VERSION`](VERSION) from the repository root.
 
 Keep the signing key and its password safe locally and never commit them to the repository. If you cannot configure a local toolchain, push the repository to GitHub and download the CI artifact from the Actions page (CI artifacts are signed with a one-time test key and **cannot** replace an officially installed release).
+
+The Windows desktop app additionally needs the .NET 10 SDK. Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File desktop\build.ps1 -Portable` to publish a self-contained `win-x64` app; when Inno Setup 6 is installed, the same script also builds the installer and the portable ZIP. See [`desktop/README.md`](desktop/README.md) for details, portable packaging, and known limits.
 
 ## Testing
 
@@ -181,7 +197,9 @@ npm test
 
 `tests/smoke.mjs` starts a local static server and a headless system browser (it looks for Edge / Chrome automatically; you can also set `BROWSER_PATH`) and runs 29 desktop + phone viewport checks through a simulated Android bridge: reading rendering, task / math / Mermaid round trips, search, outline, themes, the update-panel state machine, unsaved prompts, Save As, retry on failure, no horizontal overflow on mobile, and fixed-width long-image export, short-document height, preflight notices, overflow rejection, long inline-code wrapping, automatic splitting at safe boundaries, limit / page-count rejection, and gallery-save results. Screenshots go to `tests/artifacts/`.
 
-`tests/i18n-smoke.mjs` adds 8 bilingual Chinese/English flows: Chinese by default, instant switching in settings and persistence, inheritance after reload, preserving search / outline / scroll position during a switch, untranslated user content, English editor and export-panel text, and language snapshots and fallback for export pages and document-export pages. `npm test` runs both the original and new browser test suites in sequence.
+`tests/i18n-smoke.mjs` adds 8 bilingual Chinese/English flows: Chinese by default, instant switching in settings and persistence, inheritance after reload, preserving search / outline / scroll position during a switch, untranslated user content, English editor and export-panel text, and language snapshots and fallback for export pages and document-export pages. `tests/profile-smoke.mjs` adds 12 nickname / avatar checks. `npm test` runs all 49 browser checks in sequence.
+
+Windows 2.4.0 was also validated in a real WebView2 desktop window: home, reading, local images, editing, saving and reopening, long-image PNG (visual check of a 1080 × 3437 output), Word (DOCX structure), PDF (two A4 pages), the profile panel, and the update panel. The installer and portable builds were each launched and checked. The signed Android 2.4.0 package was installed on an Android 15 x86_64 emulator, where the home screen, profile save with immediate UI update, and a real GitHub update check were verified.
 
 Word / PDF export and system-theme integration from 2.3 are additionally covered by acceptance scripts outside the repository: browser checks for DOCX structure, OMML math, styles, and PDF A4 pages, pagination, text search, and links; Microsoft Word 16.0 opened natively exported DOCX files with no repair prompt; PyMuPDF rendering checked PDF page count, A4 pages, and content; an Android 15 phone emulator (1080 × 2400) completed Word / PDF end-to-end export, duplicate-name auto-numbering, cancel / background / rotation cleanup, and Follow system updates at launch, while switching foreground/background, and when the system light/dark mode changes.
 
@@ -192,6 +210,7 @@ This is not a claim of testing every vendor's hardware; how SAF, status bars, an
 ## Tech stack and acknowledgements
 
 - Android native: Java, WebView, Storage Access Framework, native HTTPS download implementation (`HttpURLConnection`)
+- Windows native: C# / .NET 10, WinForms, Microsoft WebView2 (sharing the web UI and export pages)
 - Web UI: native HTML / CSS / JavaScript; a lightweight in-house `contenteditable` rich-text core with two-way Markdown conversion; rendering is based on markdown-it, highlight.js, KaTeX, Mermaid, and DOMPurify; Word export uses an in-house DOCX writer and MathML→OMML conversion, and PDF export uses WebView's Chromium printing
 - Fonts: bundled open-source Chinese fonts and monospace fonts (see THIRD_PARTY_NOTICES.md)
 - Full third-party components and licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)

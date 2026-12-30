@@ -117,6 +117,10 @@
     });
   }
 
+  function isDesktopShell() {
+    return !!(document.documentElement && document.documentElement.getAttribute('data-desktop') === 'true');
+  }
+
   function locale() {
     var engine = window.QI18n;
     if (engine && typeof engine.locale === 'function') {
@@ -237,6 +241,9 @@
     if (mounted) return true;
     var root = document.getElementById('updaterRoot');
     if (!root) return false;
+    var leadSource = isDesktopShell()
+      ? '从 GitHub Releases 获取官方版本。Windows 版安装包在下载后会校验大小与 SHA-256 摘要，安装由系统确认，不会丢失本地文档和文件夹授权。'
+      : '从 GitHub Releases 获取官方版本。安装包会校验应用归属与签名，更新不会丢失本地文档和文件夹授权。';
     root.innerHTML = [
       '<div class="up-overlay" id="upOverlay" role="dialog" aria-modal="true" aria-labelledby="upTitle" hidden>',
       '  <section class="up-sheet" id="upSheet" tabindex="-1" aria-describedby="upLead">',
@@ -254,7 +261,7 @@
       '        <span class="up-version-pill" id="upCurrentVersion"></span>',
       '        <span class="up-repo" id="upRepo">Oscolligraph/quilldove</span>',
       '      </div>',
-      '      <p class="up-lead" id="upLead" style="overflow-wrap:anywhere">从 GitHub Releases 获取官方版本。安装包会校验应用归属与签名，更新不会丢失本地文档和文件夹授权。</p>',
+      '      <p class="up-lead" id="upLead" style="overflow-wrap:anywhere">' + leadSource + '</p>',
       '      <section class="up-status-card" id="upStatusCard" aria-live="polite" aria-atomic="true">',
       '        <h3 class="up-status-title" id="upStatusTitle" style="overflow-wrap:anywhere"></h3>',
       '        <p class="up-status-text" id="upStatusText"></p>',
@@ -662,7 +669,9 @@
     } else if (stage === 'available') {
       cardClass += ' is-available';
       titleText = tr('发现新版本 v{version}', { version: state.latestVersion || '' });
-      bodyText = tr('新版本已发布，可以下载官方安装包。下载完成后会校验应用归属与签名。');
+      bodyText = tr(isDesktopShell()
+        ? '新版本已发布，可以下载安装包。Windows 版会校验大小与 SHA-256 摘要，不会自动安装。'
+        : '新版本已发布，可以下载官方安装包。下载完成后会校验应用归属与签名。');
       primaryText = tr('下载更新');
       metaParts = releaseMeta();
       showNotes = !!state.notesHtml;
@@ -686,7 +695,9 @@
     } else if (stage === 'downloaded') {
       cardClass += ' is-available';
       titleText = tr('更新已准备就绪');
-      bodyText = tr('v{version} 已下载并通过签名校验，可以安装。', { version: state.latestVersion || '' });
+      bodyText = tr(isDesktopShell()
+        ? 'v{version} 已下载并通过大小与 SHA-256 摘要校验，可以安装。'
+        : 'v{version} 已下载并通过签名校验，可以安装。', { version: state.latestVersion || '' });
       progress = 100;
       showProgress = true;
       primaryText = tr('安装更新');

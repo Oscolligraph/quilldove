@@ -1,6 +1,6 @@
 # 架构说明
 
-Quilldove 2.3.1 是一个 **Android 原生外壳 + 完全本地加载的 Web UI**。它没有服务端，也没有运行时下载网页资源的逻辑；所有渲染库、字体、脚本都在 APK 内。
+Quilldove 2.4.0 由 **Android 原生外壳**与 **Windows .NET 10 / WebView2 外壳**共用一套完全本地加载的 Web UI。它没有服务端，也没有运行时下载网页资源的逻辑；所有渲染库、字体、脚本都在安装包或共享的 `app/src/main/assets/www` 内。
 
 ```
 app/src/main/
@@ -265,11 +265,12 @@ Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentD
 - `AndroidManifest.xml`：`minSdkVersion 26`、`targetSdkVersion 34`、`versionCode` / `versionName` 由构建参数注入（脚本根据 `VERSION` 计算）；包名 `io.github.oscolligraph.quilldove`；权限为 `INTERNET`、`ACCESS_NETWORK_STATE`（仅更新检查/下载）与 `REQUEST_INSTALL_PACKAGES`（安装应用内更新）；`usesCleartextTraffic="false"`、`allowBackup="false"`；`UpdateFileProvider` 用 `android:exported="false"`、`grantUriPermissions="true"`；主 Activity `exported=true`、`launchMode="singleTask"`，带 `VIEW`（content markdown 等）和 `SEND`（text/plain）intent-filter。
 - 资源：自适应图标 `mipmap-anydpi-v26` 与 `mipmap-anydpi-v33`（monochrome），manifest 中 `android:icon`/`roundIcon`；明暗主题资源仅用于启动窗口背景。
 - 测试：`tests/smoke.mjs` 用 Node + Playwright-Core 驱动系统 Edge/Chrome，本地静态 HTTP 服务器加载仓库内 `app/src/main/assets/www`，注入模拟的 `window.Android` 与 `window.__bridge.receive`，共 **29 项**，覆盖首页 / 更新状态机 / 阅读 / 编辑 / 保存 / 主题 / 移动端布局，以及长图导出的短文档高度、预检、超限、长行内代码自动换行与样式保持、43 节文档安全自动分页、超页数拒绝和相册结果状态。
-  `tests/i18n-smoke.mjs` 另有 **8 组**中英双语检查，覆盖默认中文、即时切换与设置持久化、重载继承、切换时保留搜索 / 目录 / 滚动位置、用户内容不译、编辑器与导出面板英文文案、隐藏导出页与文档导出页的语言快照。`npm test` 会依次运行两者。
+  `tests/i18n-smoke.mjs` 另有 **8 组**中英双语检查，覆盖默认中文、即时切换与设置持久化、重载继承、切换时保留搜索 / 目录 / 滚动位置、用户内容不译、编辑器与导出面板英文文案、隐藏导出页与文档导出页的语言快照。`tests/profile-smoke.mjs` 提供 **12 组**昵称 / 头像本地资料检查；`npm test` 会依次运行三者，共 49 项。
   2.3 的 Word / PDF 导出与主题联动由仓库外验收脚本覆盖：浏览器内 DOCX 结构 / OMML / 样式检查、PDF 的 A4 / 分页 / 搜索 / 链接检查、
   Microsoft Word 16.0 打开无修复提示、PyMuPDF 渲染、Android 15 手机模拟器端到端导出与生命周期测试（详见 CHANGELOG 与验收记录）。
+  2.4 的 Windows 桌面端由 `desktop/test.ps1` 重跑 49 项 Web 检查并编译 Release；桌面真实窗口的阅读、编辑保存、PNG / Word / PDF 导出、资料与更新面板，以及 Android 15 模拟器上的 2.4.0 安装、资料保存与真实 GitHub 更新检查，记录在 CHANGELOG 与桌面 README。
 
-## 4. 已知边界（2.3.1）
+## 4. 已知边界（2.4.0）
 
 - 无云同步、无直接调用系统分享的入口。PNG 长图单张最高 1080 × 30000 px；Android 10+ 超长按安全内容边界自动分成最多
   20 张并存入相册 `Pictures/Quilldove`；单个不可分割块超过 30000 px 或超过 20 张会拒绝并说明原因。Android 8/9 只能通过保存位置
@@ -292,3 +293,23 @@ Web → 原生异步事件统一格式 `{type, ...}`；`document` 的 `DocumentD
 - 应用内更新需要自己发布一个正式 GitHub Release 并附有同签名密钥构建的更高版本 APK；在不稳定网络或 GitHub 被限流时只会显示错误与重试。
 - 真实设备未逐一验证；已通过 Android 15 x86_64 手机与平板模拟器上的安装、新建、保存、重开、编辑覆盖保存、主题、分享等原生冒烟验证。2.1 的长图导出在 Android 15 手机模拟器上验证了纸白 / 深色成图、预检确认、短文档、长文档、近上限、超限拒绝、生成中取消与切后台清理；2.2 在同一模拟器验证了长行内代码换行、43 节文档安全分成 1080 × 16151 / 1080 × 15950 两张并直接进入相册、短文档单张、深色外观、取消 / 切后台 / 旋转清理。2.3 在同一手机模拟器验证了 Word / PDF 导出、重名自动编号、取消 / 切后台 / 旋转清理、暗色与浅色导出结果一致，以及跟随系统在冷启动、系统深浅切换与后台恢复时联动。Android 8/9 的旧系统保存与多张拒绝分支仅通过源码与构建检查，未做真机运行验证；小米 / MIUI 真机未验证。
 - 应用的 `targetSdk 34`；未来的 Android 版本可能要求更新 targetSdk 与 edge-to-edge 行为适配。
+
+## 5. Windows 桌面版（2.4.0）
+
+- `desktop/src/Quilldove.Desktop`：.NET 10 WinForms + Microsoft.Web.WebView2 1.0.4443.33，发布为自包含 `win-x64`，不要求目标机器另装 .NET Runtime。
+  `Quilldove.Desktop.csproj` 将 `app/src/main/assets/www` 以 Content 链接复制到输出 `Web\`，再叠加 `desktop.css` 与 `desktop-adapter.js`，因此阅读、编辑、双语、导出页面与 Android 共用同一份实现。
+- 数据目录：安装版为 `%APPDATA%\Quilldove`（`settings.json`、`library.json` 等），WebView2 用户数据在 `%LOCALAPPDATA%\Quilldove\WebView2`，更新缓存与日志位于 `%LOCALAPPDATA%\Quilldove\{updates,logs}`；
+  便携版（存在 `portable.flag`）把 `data\` 放在程序旁，`settings.json`、`library.json`、`window.json`、`logs\`、`updates\` 与 `WebView2\` 都在其中。
+- 原生桥：`NativeBridge` 是 `[ComVisible(true)]` 的同步宿主对象（`window.chrome.webview.hostObjects.sync.quilldoveBridge`），`DesktopAdapter.cs` 注入的 `window.Android` 将调用映射为同步返回；
+  原生事件统一经 `window.__bridge.receive(event)` 投递到 `app.js`、`editor.js`、`updater.js`、`profile.js` 的处理器。桥接方法只做计算/文件操作并立即返回，不在同步方法中回调 JS。
+- 页面只加载 `https://quilldove.local/`（`SetVirtualHostNameToFolderMapping` 映射到输出 `Web\`），不加载 `file://`；启动 URL 附带 `desktop=1`、随机 API 令牌与本机会话 ID。
+  外部链接交给系统默认浏览器；危险协议与下载被拦截；导出子窗口复用独立 `export.html` / `doc-export.html`，只允许本地虚拟页及回传资源，完成后销毁并清理临时文件。
+- 文件与导出：`AppState` 处理单文件打开、文件夹持久库、新建、写回与另存为；单文件通过父目录上下文支持同目录相对路径图片，文件夹模式支持子目录与深层相对路径。
+  PNG 导出由隐藏 WebView2 在 1080 px 宽、分页高度 ≤ 30000 px 下按 2048 px 瓦片截取并流式写入 PNG，最多 20 页，超过 `100,000,000` 字节拒绝；Word 通过 `doc-export` 页与 `AndroidDocExport.writeChunk` 接收 48 KiB 分块并校验 OOXML ZIP；PDF 使用 `CoreWebView2.PrintToPdfAsync` 打印 A4，另存前由导出对话框确认。
+- 更新：`UpdateService` 直接访问 `https://api.github.com/repos/Oscolligraph/quilldove/releases?per_page=30`，过滤草稿/预发布并选择语义版本最高的正式 Release；
+  只读取该 Release 的 `Quilldove-Update.json`（schema=1，必需 `version`、`installer.name/size/sha256`、`notes`），安装包必须指向同一 Release 附件、`browser_download_url` 为 HTTPS 且主机在白名单内；下载限制 400 MiB，落盘后校验大小与 SHA-256，用户确认后启动安装器并退出，不静默提权；便携版只检查不自动替换。
+  仅在进程环境变量 `QUILLDOVE_UPDATE_TEST` 设置为 1 时使用本地测试清单基址，正式发布不带该变量。`HKCU` 的 `Software\Quilldove\Desktop` 只保存卸载注册项，不写系统级注册表。
+- 构建与安装：`desktop/build.ps1` 调用 `dotnet publish` 生成自包含 win-x64 目录，若找到 Inno Setup 6 的 `ISCC.exe` 则编译 `installer/Quilldove.iss`；
+  安装器最低 Windows 10 22H2（19045），支持当前用户安装、开始菜单与可选桌面快捷方式，卸载项在 HKCU；便携版 ZIP 由 `portable.flag` 启用。Windows 可执行文件与安装包当前未签名。
+- Web 层桌面补充：`app.js`、`editor.js`、`export.js`、`doc-export.js` 仅在 `documentElement.dataset.desktop === 'true'` 时允许桌面单文件用父目录加载图片/相对链接，并适配对话框居中、导出文件名等；
+  Android 原路径与桥接名称保持不变。`tests/profile-smoke.mjs` 提供 12 组资料界面检查；中文 / 英文 README 与 `desktop/README.md` 记录 Windows 构建、使用与已知边界。

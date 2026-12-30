@@ -279,3 +279,20 @@ Quilldove 专注于本地 Markdown 的安静阅读、直接编辑与文档导出
 **Q：遇到报错怎么办？**
 A：先确认文件不超过大小限制、文件夹授权可写、存储空间充足。如果问题仍存在，请在 GitHub Issues 按模板反馈，
 附上 Quilldove 版本（首页左下角）、设备 / Android 版本和复现步骤；请勿上传私人文稿或密钥。
+
+## Windows 桌面版（2.4.0）
+
+### 安装与运行
+
+- **系统要求**：Windows 10 22H2（build 19045）或 Windows 11，x64；需要 Microsoft Edge WebView2 Runtime（Win10/11 一般已预装，缺失时可从微软官网安装 Evergreen Runtime）。
+- **安装版**：运行 `Quilldove-Setup-2.4.0-win-x64.exe`，向导可选择安装目录与是否创建桌面快捷方式；默认当前用户安装，不需管理员权限。
+- **便携版**：解压 `Quilldove-2.4.0-win-x64-portable.zip` 后进入 `Quilldove-2.4.0-win-x64-portable` 文件夹运行 `Quilldove.exe`；设置、窗口位置、更新缓存与 WebView2 数据都写在同级 `data\`，移动或备份时连同目录一起处理。
+- **校验与未签名提示**：按 [`release/windows/SHA256SUMS.txt`](../release/windows/SHA256SUMS.txt) 核对 SHA-256；当前 Windows 安装包与程序未做商业代码签名，SmartScreen 可能提示“未知发布者”，请确认来源与哈希后再决定运行。
+- 安装版数据在 `%APPDATA%\Quilldove`（设置、书架库、最近记录）以及 `%LOCALAPPDATA%\Quilldove`（WebView2、日志、更新缓存）；卸载不会删除你的 Markdown 文档和图片。
+
+### 使用差异
+
+- 首页、阅读、编辑、导出面板、主题、双语与本地资料入口与移动端一致；宽窗口显示常驻侧栏，窄窗口可收起。鼠标 / 键盘操作、窗口缩放与系统文件选择器为 PC 适配。
+- 打开单个 Markdown 文件时，同目录相对路径图片也可显示（桌面端按文件所在目录解析）；打开文件夹后支持子目录文档与相对路径图片。可通过“另存为”选位置，默认导出目录为 `图片\Quilldove`（PNG）和 `文档\Quilldove`（Word / PDF），同名自动编号。
+- 长图导出仍为 1080 px 宽、单张 ≤ 30000 px、单次最多 20 张；Word / PDF 仍为 A4 纵向白底黑字。PDF 由 WebView2 Chromium 在本地打印，Word 结构 / 公式边界与 Android 版相同。
+- 桌面端更新支持“检查更新 → 用户确认下载 → 校验大小与 SHA-256 → 安装”，便携版只检查提示；关闭“启动时自动检查更新”后只在手动点击时联网。当前只有真实 GitHub Release 中存在更高正式版本时才会出现更新，远端仍为 v2.3.1 时 2.4.0 会显示“已是最新版本”。
