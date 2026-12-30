@@ -44,3 +44,4 @@ desktop/src/**/obj/
 desktop/installer/Output/
 release/windows/*.exe
 release/windows/*.zip
+release/windows/*/*.zip

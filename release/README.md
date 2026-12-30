@@ -2,16 +2,15 @@
 
 ## Quilldove v2.4.0（本地发行候选，尚未发布至 GitHub）
 
-- 状态：代码、安装包、独立卸载程序与清单已在本机就绪；Windows 图标重绘后，Windows 三件套与清单于 2026-12-31 重新构建并更新了大小与哈希（Android APK 未重建）。**尚未推送、打标签或创建 GitHub Release**。公开最新版仍是 v2.3.1。
+- 状态：代码、Windows 压缩包套件、清单与校验已在本机按新发行格式整理（`release/windows/Quilldove-windows-v2.4.0/` 两个 ZIP + 独立 `Quilldove-Update.json`）；Windows 更新器已兼容 ZIP 套件（schema 2）并保留 schema 1 读取；Android APK 未重建。**尚未推送、打标签或创建 GitHub Release**。公开最新版仍是 v2.3.1。
 - Android APK：`Quilldove-v2.4.0.apk`，7,843,292 字节，SHA-256 `f1cd33dba7ebf244ee8ffa9bba7ecf049a883e28ce9e8d7bfb1d5e23f1dcc444`；`versionName 2.4.0`、`versionCode 20400`；v2+v3 签名，证书指纹与 2.3.1 相同。
-- Windows 安装版：`windows/Quilldove-Setup-2.4.0-win-x64.exe`，44,248,669 字节，SHA-256 `2a0c6c68623e96c44d0f5f2a1800daef708f2f5761a9a58ff14025ca04c57fd4`；当前用户安装，无需管理员权限，未签名。
-- Windows 便携版：`windows/Quilldove-2.4.0-win-x64-portable.zip`，55,880,414 字节，SHA-256 `91c0b3c1c12bac2d62bf8c4060fe4a90d300f744cdc1a1c64943be1c506607f3`；解压后进入 `Quilldove-2.4.0-win-x64-portable` 文件夹运行，数据在同级 `data\`。
-- Windows 独立卸载程序：`windows/Quilldove-Uninstaller-2.4.0-win-x64.exe`，49,199,037 字节，SHA-256 `abf631ddd53fd27f78ae4144cee4b2e28e2c2c18eb022d37f12bfe6adecc67be`；配合安装版使用，可定位并确认卸载已安装的 Quilldove，保留用户资料与文档；便携版直接删除解压目录即可；未签名。
-- Windows 更新清单：`windows/Quilldove-Update.json`（schema 1）；指向同 Release 的安装包并声明大小与 SHA-256。资产说明见 [windows/README.md](windows/README.md)。
+- Windows 安装套件：`windows/Quilldove-windows-v2.4.0/Quilldove-windows-setup-v2.4.0.zip`，87,269,379 字节，SHA-256 `420b009aba82130c8048052c11a9748aaa5a2af3b231f83cff4abb2f6ec73105`；ZIP 内根目录为 `Quilldove-windows-setup-v2.4.0/`，含 Setup 安装器（当前用户安装，无需管理员权限，未签名）、独立卸载程序与 schema 1 清单；解压后运行其中的 Setup。
+- Windows 便携版：`windows/Quilldove-windows-v2.4.0/Quilldove-2.4.0-win-x64-portable.zip`，55,882,116 字节，SHA-256 `9aaebfeff1df9914a5b2a1387b506a5b32a7dbba15027d68ef664867e7177ec8`；解压后进入单层目录 `Quilldove-2.4.0-win-x64-portable` 运行，数据在同级 `data\`，不含卸载器。
+- Windows 更新清单：`windows/Quilldove-Update.json`（schema 2，752 字节，SHA-256 `7fda33e90efce2d17bdf1b37f60f10d06d1a242aa98e52ae7cce3831834a6520`）；指向同 Release 的 setup ZIP，声明外层 ZIP 与内层 Setup 入口的大小/SHA-256。资产说明见 [windows/README.md](windows/README.md)。
 - 完整校验清单见 [`SHA256SUMS.txt`](SHA256SUMS.txt)（保留 v2.3.1 的原有哈希，并加入 2.4.0 APK 与 Windows 资产）。
 - 发布说明：见 [../CHANGELOG.md](../CHANGELOG.md) 的 v2.4.0 条目；更新校验兼容性与已知边界见 [../desktop/README.md](../desktop/README.md)。
 
-正式发布 2.4.0 时，把 APK、Windows 安装版、便携 ZIP、独立卸载程序与 `Quilldove-Update.json` 上传到同一个公开的非预发布 Release。Android 加固版更新器只考虑带有 APK 附件的正式 Release，两平台版本须一起发布，不能只上传 Windows 资产。
+正式发布 2.4.0 时，把 `Quilldove-v2.4.0.apk`、`Quilldove-windows-setup-v2.4.0.zip`、`Quilldove-2.4.0-win-x64-portable.zip` 与 `Quilldove-Update.json` 这 4 个文件上传到同一个公开的非预发布 Release（GitHub 附件名是平铺的，`windows/Quilldove-windows-v2.4.0/` 只是本地整理目录，不要上传内层 Setup、Uninstaller 或内嵌清单作为独立附件）。`Quilldove-Update.json` 必须单独存在，否则 Windows 应用内更新无法读取版本信息。Android 加固版更新器只考虑带有 APK 附件的正式 Release，两平台版本须一起发布，不能只上传 Windows 资产。
 
 ## Quilldove v2.3.1
 

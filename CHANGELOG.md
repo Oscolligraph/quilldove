@@ -6,20 +6,20 @@
 
 ### 新增：Windows 桌面版（与 Android 共用界面与渲染核心）
 
-- 新增 `desktop/`：.NET 10 WinForms + WebView2 外壳，支持 **Windows 10 22H2 / Windows 11 x64**，提供安装版与便携版。
+- 新增 `desktop/`：.NET 10 WinForms + WebView2 外壳，支持 **Windows 10 22H2 / Windows 11 x64**，提供安装套件与便携版。
   桌面外壳复用 `app/src/main/assets/www` 的全部阅读、编辑、搜索、目录、主题、双语、导出页面与渲染逻辑，不维护第二套 Markdown 渲染器。
 - 桌面端保留与移动端一致的配色、排版与操作习惯，并做了 PC 适配：常驻侧栏、可缩放窗口、鼠标与键盘操作、原生文件 / 文件夹选择器、
   默认导出目录、重名自动编号、单文件也支持同目录本地图片、外部链接交给系统浏览器。安装版数据在 `%APPDATA%\Quilldove`，
   便携版在程序旁 `data\`；V2 页面只从虚拟 HTTPS 源加载，禁止远程导航与非常规下载。
 - 桌面端支持长图 PNG（同 1080 px 排版、纸白 / 当前外观、安全分页）、可编辑 Word（OOXML / OMML）与可打印 PDF（WebView2 Chromium 打印），
   并支持“另存为”；默认保存到 `图片\Quilldove` 与 `文档\Quilldove`。长图由隐藏 WebView2 按 2048 px 分块截取后流式写出，不把整张长图放进 JS 内存。
-- 桌面端应用内更新：扫描 GitHub Releases 中正式版本，读取同仓库 Release 附件 `Quilldove-Update.json`（版本、安装包大小与 SHA-256），
-  用户确认后下载并校验，再启动安装程序；便携版只检查不自动替换。**Windows 安装包当前未做商业代码签名**，首次运行可能出现 SmartScreen 提示。
+- 桌面端应用内更新：扫描 GitHub Releases 中正式版本，读取同仓库 Release 附件 `Quilldove-Update.json`（版本、安装套件 ZIP 大小与 SHA-256、内层 Setup 入口大小与 SHA-256），
+  用户确认后下载并校验外层与内层文件，再启动安装程序；便携版只检查不自动替换。**Windows 安装包当前未做商业代码签名**，首次运行可能出现 SmartScreen 提示。
 - Windows 主程序、安装器与独立卸载器统一采用与 Android 相同的手绘打开书本图标：从共享矢量图重绘，保留赤陶底色、双页深浅差、书脊与右页书签镂空，仅将外轮廓适配为 Windows 圆角方形；`quilldove.ico` 含 16–256 px 共 9 个尺寸，窗口标题栏同步加载嵌入图标（预览见 `docs/screenshots/windows-icon.png`）。
 
 ### 新增：Windows 独立卸载程序
 
-- 新增 `Quilldove-Uninstaller-2.4.0-win-x64.exe`（随 Windows 发行资产提供，版本保持 2.4.0）：双击后自动定位已安装的 Quilldove，
+- 新增 `Quilldove-Uninstaller-2.4.0-win-x64.exe`（随 Windows 安装套件 ZIP 提供，版本保持 2.4.0）：双击后自动定位已安装的 Quilldove，
   展示版本、安装范围与安装位置，经用户确认后调用该安装对应的 Inno 卸载器；支持 `--silent` 静默调用。
 - 卸载只移除安装目录与卸载注册项，个人资料、昵称头像、设置、最近阅读、WebView2 数据与文档均保留；便携版直接删除解压目录即可。
   开始菜单与 Windows“已安装的应用”中的原有卸载入口继续保留。独立卸载程序与主程序一样未做商业代码签名。
@@ -34,26 +34,29 @@
 - **Android**：检查更新改为读取正式 Release 列表并选择语义版本最高的正式版，支持分页与更高的元数据上限；
   严格校验发布版本、HTTPS 主机白名单（GitHub API 与 Release 资产主机）、APK 大小与可选 `digest`；下载与安装前再次校验归属、签名证书、版本号与摘要，
   并保留用户确认与系统安装权限流程。`versionCode 20400`。
-- **Windows**：只接受同一仓库 Release 附件中的 HTTPS 清单与安装包，校验大小、SHA-256 与版本；不静默安装、不自动提权；
-  测试模式仅由进程环境变量 `QUILLDOVE_UPDATE_TEST` 启用，正式构建默认关闭。
+- **Windows**：只接受同一仓库 Release 附件中的 HTTPS 清单与安装套件 ZIP，校验外层 ZIP 与内层 Setup 的大小、SHA-256 与版本，
+  仅解出预期版本目录中的 Setup 入口，并继续兼容旧的 schema 1 直连 `.exe` 清单；不静默安装、不自动提权；测试模式仅由进程环境变量 `QUILLDOVE_UPDATE_TEST` 启用，正式构建默认关闭。
+- **Windows 发行格式**：安装交付改为 `Quilldove-windows-setup-v2.4.0.zip`（内含 Setup、独立卸载程序与嵌入式 schema 1 清单）与同版本目录下的便携 ZIP；
+  Release 仍需单独上传 schema 2 的 `Quilldove-Update.json`，否则应用内更新无法发现新版。构建脚本、`.gitignore`、发行说明与校验清单同步更新。
 
 ### 测试与文档
 
 - Web 自动化：`tests/smoke.mjs` 29 项、`tests/i18n-smoke.mjs` 8 组、新增 `tests/profile-smoke.mjs` 12 组，共 49 项全部通过。
 - Windows：真实 WebView2 验证首页 / 阅读 / 新建编辑与写回 / 长图 PNG（1080 × 3437 实图检查）/ Word / PDF / 本地图片 / 资料保存；
-  安装版与便携版分别在真实窗口启动验证；安装、更新检查、下载与启动安装器链路通过本地受控测试清单验证。
-- Windows 独立卸载程序：150% DPI 下检查确认窗口布局；对 2.4.0 安装版静默卸载退出码 0，安装目录与 HKCU 卸载注册项移除，
+  安装版与便携版分别在真实窗口启动验证；schema 2 更新检查、外层 ZIP 下载与校验、内层 Setup 提取与校验、启动安装器链路通过本地回环测试夹具验证。
+- Windows 独立卸载程序：150% DPI 下检查确认窗口布局；对 2.4.0 单安装测试环境静默卸载退出码 0，安装目录与 HKCU 卸载注册项移除，
   `%APPDATA%\Quilldove` 与 `%LOCALAPPDATA%\Quilldove` 中的测试哨兵文件保留；无安装时返回 2，非法参数返回 1。
 - Android：签名构建 `Quilldove-v2.4.0.apk` 通过 `apksigner` 与 `aapt2` 检查；Android 15 x86_64 模拟器实测首页、资料设置与保存（本地昵称与头像即时生效）、
   更新面板访问 GitHub 返回“已是最新版本 v2.4.0”。
 - 同步更新中英文 README、桌面说明、独立卸载程序说明、`docs/USER_GUIDE.md`、`docs/ARCHITECTURE.md`、`docs/PRIVACY.md` 与发布校验清单。
 - Windows 图标与资产重建（2026-12-31）：Windows 三件套与更新清单重新生成并替换本地候选，版本号保持 2.4.0，Android APK 未重建；
-  重建后 `desktop/test.ps1` 的 49 项测试全部通过，真实窗口标题栏图标、安装版与便携版启动、静默卸载及 HKCU 卸载项清理再次验证。
+  重建后 `desktop/test.ps1` 的 49 项测试全部通过，真实窗口标题栏图标、安装套件 ZIP 解压后的静默安装/启动、便携版启动与独立卸载器多安装保护再次验证；
+  新布局下 `Quilldove-Update.json` 位于 Release 根目录、两份 ZIP 位于版本目录，`release/windows` 与 `release/SHA256SUMS.txt` 已同步。
 
 ### 已知边界
 
 - Windows 版在当前 Windows 11 x64 实机验证；Windows 10 22H2 仅确认构建目标与最低版本约束，未在单独 Win10 真机逐项复测。安装包与可执行文件未签名。
-- Android 2.4.0 在 Android 15 模拟器验证，不替代各厂商真机测试；Windows 自动更新下载 / 安装使用受控测试清单与假安装器验证，
+- Android 2.4.0 在 Android 15 模拟器验证，不替代各厂商真机测试；Windows 自动更新下载 / 安装使用受控测试套件与假安装器验证（旧 schema 1 路径保留但本轮未单独端到端复测），
   未对真实 GitHub 发布的新版本执行一次真实覆盖安装。Android 端的安装更新仍需已发布的更高版本才能进行端到端确认。
 - 桌面端沿用共享 Web 界面的编辑器行为，表格 / 公式等复杂块的高级编辑与 Android 版边界一致；桌面版不提供移动端 SAF / 分享 Intent 等 Android 专有入口。
 

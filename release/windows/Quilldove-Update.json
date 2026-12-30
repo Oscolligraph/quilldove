@@ -1,10 +1,13 @@
 {
-  "schema": 1,
-  "version": "2.4.0",
-  "installer": {
-    "name": "Quilldove-Setup-2.4.0-win-x64.exe",
-    "size": 44248669,
-    "sha256": "2a0c6c68623e96c44d0f5f2a1800daef708f2f5761a9a58ff14025ca04c57fd4"
-  },
-  "notes": "Quilldove 2.4.0：Windows 桌面版与独立卸载程序；Android 与 Windows 更新校验加固；两端新增本地昵称与头像；Windows 图标与移动端统一。"
+    "schema":  2,
+    "version":  "2.4.0",
+    "installer":  {
+                      "name":  "Quilldove-windows-setup-v2.4.0.zip",
+                      "size":  87269379,
+                      "sha256":  "420b009aba82130c8048052c11a9748aaa5a2af3b231f83cff4abb2f6ec73105",
+                      "entry":  "Quilldove-windows-setup-v2.4.0/Quilldove-Setup-2.4.0-win-x64.exe",
+                      "entry_size":  44256485,
+                      "entry_sha256":  "9c16e871fd2dbf361e6215e04d2c2681bcd1b328711d89857d00ac2b73503d27"
+                  },
+    "notes":  "Quilldove 2.4.0：Windows 桌面版与独立卸载程序；Android 与 Windows 更新校验加固；两端新增本地昵称与头像；Windows 图标与移动端统一。"
 }

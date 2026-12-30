@@ -88,9 +88,9 @@ markdown-it 及插件、highlight.js、KaTeX、Mermaid、DOMPurify、Noto Serif 
   便携版把上述数据放在程序旁 `data\`（`settings.json`、`library.json`、`window.json`、头像裁切后的本地图片等）。
 - 文档、图片与导出文件只写入用户通过系统选择器选择的位置，或 Windows 默认导出目录 `图片\Quilldove`、`文档\Quilldove`。PNG 长图切片、DOCX 分块、PDF 打印与 Mermaid 临时渲染均在本地进程内完成，不上传内容。
 - 网络只在检查 / 下载更新时由原生代码访问 `api.github.com` 与同一 GitHub Release 的 HTTPS 附件；桌面 WebView2 只加载虚拟 HTTPS 源 `https://quilldove.local/` 内的本地页面，
-  外部链接交给系统默认浏览器，远程脚本 / 样式 / 图片 / 字体不加载。更新清单和安装包会校验版本、大小、SHA-256 与 Release 资产归属；当前安装包未做商业代码签名。
+  外部链接交给系统默认浏览器，远程脚本 / 样式 / 图片 / 字体不加载。更新清单、外层安装套件 ZIP 与内层 Setup 会校验版本、大小、SHA-256 与 Release 资产归属；当前安装包未做商业代码签名。
 - 应用不读取与任务无关的个人文件、浏览器凭据、注册表密钥或系统管理员权限；不需要管理员权限，卸载注册项只写入当前用户 HKCU。
-- 随发行资产提供的独立卸载程序 `Quilldove-Uninstaller-2.4.0-win-x64.exe` 只读取 Quilldove 自己的 Inno 卸载注册项（HKCU，或在检测所有用户安装时读取 HKLM）并检查对应安装目录内的卸载器文件，不读取、上传或删除文档与个人资料。它调用安装版自带的 Inno 卸载器移除程序目录与卸载注册项；`%APPDATA%\Quilldove`、`%LOCALAPPDATA%\Quilldove` 中的设置、昵称头像、最近阅读、WebView2 数据、日志与更新缓存均保留，需由你在卸载后手动删除。所有用户安装的卸载会按 Windows 标准通过 UAC 请求管理员权限；当前用户安装不需要提权。便携版不含安装注册项，直接删除解压目录即可；若曾运行，其 `data\` 也会保留，请自行一并删除。
+- 随安装套件 ZIP 提供的独立卸载程序 `Quilldove-Uninstaller-2.4.0-win-x64.exe` 只读取 Quilldove 自己的 Inno 卸载注册项（HKCU，或在检测所有用户安装时读取 HKLM）并检查对应安装目录内的卸载器文件，不读取、上传或删除文档与个人资料。它调用安装版自带的 Inno 卸载器移除程序目录与卸载注册项；`%APPDATA%\Quilldove`、`%LOCALAPPDATA%\Quilldove` 中的设置、昵称头像、最近阅读、WebView2 数据、日志与更新缓存均保留，需由你在卸载后手动删除。所有用户安装的卸载会按 Windows 标准通过 UAC 请求管理员权限；当前用户安装不需要提权。便携版不含安装注册项，直接删除解压目录即可；若曾运行，其 `data\` 也会保留，请自行一并删除。
 
 ## 8. 联系方式与变更
 

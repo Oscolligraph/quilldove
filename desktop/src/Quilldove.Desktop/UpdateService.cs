@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -310,7 +311,7 @@ internal sealed class UpdateService
     private async Task DownloadCoreAsync(ReleaseCandidate candidate, CancellationTokenSource cts)
     {
         var token = cts.Token;
-        var finalPath = Path.Combine(_host.Paths.UpdatesDir, "Quilldove-Setup-" + SafeFileName(candidate.Version) + "-win-x64.exe");
+        var finalPath = Path.Combine(_host.Paths.UpdatesDir, candidate.InstallerName);
         var partPath = finalPath + ".part";
         bool success = false;
         bool cancelled = false;
@@ -491,7 +492,7 @@ internal sealed class UpdateService
         try
         {
             if (_host.Paths.IsPortable)
-                throw new UpdateException("portable_install_unsupported", L("便携版不会自动覆盖自身。请手动运行已下载的安装包，或前往 Releases 下载新版。", "The portable build cannot replace itself. Run the downloaded installer manually, or get the new version from Releases."));
+                throw new UpdateException("portable_install_unsupported", L("便携版不会自动覆盖自身。请前往 Releases 下载新版安装包。", "The portable build cannot replace itself. Get the new installer from Releases."));
             if (!File.Exists(path))
                 throw new UpdateException("apk_missing", L("已下载的更新包不存在，请重新下载。", "The downloaded installer is missing. Please download it again."));
             var info = new FileInfo(path);
@@ -499,33 +500,33 @@ internal sealed class UpdateService
                 throw new UpdateException("download_size_mismatch", L("更新包大小与清单不一致，请重新下载。", "The installer size does not match the manifest. Please download it again."));
             var hash = await Task.Run(() => ComputeSha256(path)).ConfigureAwait(false);
             if (!string.Equals(hash, candidate.InstallerSha256, StringComparison.OrdinalIgnoreCase))
-            {
-                try { File.Delete(path); } catch { }
-                lock (_lock)
-                {
-                    _downloadedPath = null;
-                    _stage = "available";
-                }
                 throw new UpdateException("install_verification_failed", L("更新包校验失败，已移除损坏文件，请重新下载。", "The installer failed verification and was removed. Please download it again."));
-            }
+            var launchPath = string.IsNullOrEmpty(candidate.InstallerEntry)
+                ? path
+                : await ExtractVerifiedInstallerAsync(candidate, path).ConfigureAwait(false);
             Emit(new JsonObject { ["stage"] = "installing", ["latestVersion"] = candidate.Version, ["userInitiated"] = true });
-            _state.Log("launching installer: " + path);
+            _state.Log("launching installer: " + launchPath);
             var start = new System.Diagnostics.ProcessStartInfo
             {
-                FileName = path,
+                FileName = launchPath,
                 UseShellExecute = true,
-                WorkingDirectory = Path.GetDirectoryName(path) ?? _host.Paths.UpdatesDir
+                WorkingDirectory = Path.GetDirectoryName(launchPath) ?? _host.Paths.UpdatesDir
             };
             System.Diagnostics.Process.Start(start);
             _host.Post(() => _host.QuitForInstall());
         }
         catch (UpdateException ex)
         {
-            lock (_lock)
+            if (ex.Code is "install_verification_failed" or "install_package_invalid")
             {
-                if (!string.Equals(ex.Code, "install_verification_failed", StringComparison.Ordinal))
-                    _stage = _downloadedPath != null ? "downloaded" : "available";
+                try { if (File.Exists(path)) File.Delete(path); } catch { }
+                lock (_lock)
+                {
+                    _downloadedPath = null;
+                    _stage = "available";
+                }
             }
+            else lock (_lock) _stage = _downloadedPath != null ? "downloaded" : "available";
             EmitError(ex.Code, ex.Message, true);
         }
         catch (System.ComponentModel.Win32Exception ex)
@@ -539,6 +540,48 @@ internal sealed class UpdateService
             lock (_lock) _stage = "downloaded";
             _state.Log("install error: " + ex);
             EmitError("install_failed", L("安装更新失败：" + ex.Message, "Update install failed: " + ex.Message), true);
+        }
+    }
+
+    private async Task<string> ExtractVerifiedInstallerAsync(ReleaseCandidate candidate, string packagePath)
+    {
+        var target = Path.Combine(_host.Paths.UpdatesDir, "Quilldove-Setup-" + SafeFileName(candidate.Version) + "-win-x64.exe");
+        var temp = target + ".extracting";
+        try
+        {
+            Directory.CreateDirectory(_host.Paths.UpdatesDir);
+            using (var archive = ZipFile.OpenRead(packagePath))
+            {
+                var entry = archive.Entries.FirstOrDefault(e => string.Equals(e.FullName.Replace('\\', '/'), candidate.InstallerEntry, StringComparison.Ordinal));
+                if (entry == null || entry.Length <= 0 || entry.Length != candidate.InstallerEntrySize || entry.Length > MaxInstallerBytes)
+                    throw new UpdateException("install_package_invalid", L("更新压缩包内的安装程序与清单不一致，请重新下载。", "The installer inside the update archive does not match the manifest. Please download it again."));
+                await using var input = entry.Open();
+                await using var output = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true);
+                await input.CopyToAsync(output).ConfigureAwait(false);
+                await output.FlushAsync().ConfigureAwait(false);
+            }
+            var info = new FileInfo(temp);
+            if (info.Length != candidate.InstallerEntrySize)
+                throw new UpdateException("install_package_invalid", L("更新压缩包内的安装程序大小与清单不一致，请重新下载。", "The installer inside the update archive does not match the manifest size. Please download it again."));
+            var hash = await Task.Run(() => ComputeSha256(temp)).ConfigureAwait(false);
+            if (!string.Equals(hash, candidate.InstallerEntrySha256, StringComparison.OrdinalIgnoreCase))
+                throw new UpdateException("install_verification_failed", L("更新压缩包内的安装程序校验失败，已移除文件，请重新下载。", "The installer inside the update archive failed verification and was removed. Please download it again."));
+            File.Move(temp, target, overwrite: true);
+            return target;
+        }
+        catch (InvalidDataException ex)
+        {
+            _state.Log("update package invalid: " + ex.Message);
+            throw new UpdateException("install_package_invalid", L("更新压缩包已损坏，已移除文件，请重新下载。", "The update archive is damaged and was removed. Please download it again."));
+        }
+        catch (IOException ex)
+        {
+            _state.Log("update package extraction error: " + ex.Message);
+            throw new UpdateException("install_extract_failed", L("无法解压更新安装程序，请检查磁盘空间后重试。", "Could not extract the update installer. Check free disk space and try again."));
+        }
+        finally
+        {
+            try { if (File.Exists(temp)) File.Delete(temp); } catch { }
         }
     }
 
@@ -600,15 +643,19 @@ internal sealed class UpdateService
     private ReleaseCandidate ValidateManifest(JsonObject manifest, ReleaseInfo release, string manifestUrl)
     {
         int schema = 0;
-        if (manifest["schema"] is not JsonValue schemaValue || !schemaValue.TryGetValue<int>(out schema) || schema != 1)
+        if (manifest["schema"] is not JsonValue schemaValue || !schemaValue.TryGetValue<int>(out schema) || (schema != 1 && schema != 2))
             throw new UpdateException("release_invalid_manifest", L("更新清单版本不受支持。", "The update manifest schema is not supported."));
         var manifestVersion = NormalizeVersion(JsonUtil.String(manifest, "version") ?? "");
         if (!string.Equals(manifestVersion, release.Version, StringComparison.OrdinalIgnoreCase) || !SameVersion(manifestVersion, release.Version))
             throw new UpdateException("release_invalid_manifest", L("更新清单版本与 Release 不一致。", "The update manifest version does not match the release."));
         if (manifest["installer"] is not JsonObject installer)
             throw new UpdateException("release_invalid_manifest", L("更新清单缺少安装包信息。", "The update manifest does not describe an installer."));
+        bool packaged = schema == 2;
         var name = (JsonUtil.String(installer, "name") ?? "").Trim();
-        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(new[] { '/', '\\' }) >= 0 || !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        var expectedName = packaged
+            ? $"Quilldove-windows-setup-v{release.Version}.zip"
+            : $"Quilldove-Setup-{release.Version}-win-x64.exe";
+        if (!string.Equals(name, expectedName, StringComparison.Ordinal))
             throw new UpdateException("release_invalid_manifest", L("更新清单中的安装包文件名无效。", "The installer name in the update manifest is invalid."));
         long size = 0;
         if (installer["size"] is not JsonValue sizeValue || !sizeValue.TryGetValue<long>(out size) || size <= 0 || size > MaxInstallerBytes)
@@ -616,6 +663,21 @@ internal sealed class UpdateService
         var hash = NormalizeSha256(JsonUtil.String(installer, "sha256"));
         if (hash == null)
             throw new UpdateException("release_invalid_digest", L("更新清单缺少有效的 SHA-256 校验值。", "The update manifest has no valid SHA-256 digest."));
+        var entry = "";
+        long entrySize = 0;
+        var entryHash = "";
+        if (packaged)
+        {
+            entry = (JsonUtil.String(installer, "entry") ?? "").Trim();
+            var expectedEntry = $"Quilldove-windows-setup-v{release.Version}/Quilldove-Setup-{release.Version}-win-x64.exe";
+            if (!string.Equals(entry, expectedEntry, StringComparison.Ordinal))
+                throw new UpdateException("release_invalid_manifest", L("更新清单中的安装程序条目无效。", "The installer entry in the update manifest is invalid."));
+            if (installer["entry_size"] is not JsonValue entrySizeValue || !entrySizeValue.TryGetValue<long>(out entrySize) || entrySize <= 0 || entrySize > MaxInstallerBytes)
+                throw new UpdateException("release_invalid_asset_size", L("更新清单中的内部安装程序大小无效。", "The installer entry size in the update manifest is invalid."));
+            entryHash = NormalizeSha256(JsonUtil.String(installer, "entry_sha256")) ?? "";
+            if (entryHash.Length == 0)
+                throw new UpdateException("release_invalid_digest", L("更新清单缺少内部安装程序的 SHA-256 校验值。", "The update manifest has no valid digest for the installer entry."));
+        }
         var asset = release.Assets.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.Ordinal));
         if (asset == null)
             throw new UpdateException("release_missing_installer", L("Release 中缺少清单指定的安装包。", "The release is missing the installer named by its manifest."));
@@ -639,7 +701,10 @@ internal sealed class UpdateService
             InstallerName = name,
             InstallerSize = size,
             InstallerSha256 = hash,
-            InstallerUrl = asset.Url
+            InstallerUrl = asset.Url,
+            InstallerEntry = entry,
+            InstallerEntrySize = entrySize,
+            InstallerEntrySha256 = entryHash
         };
     }
 
@@ -857,5 +922,8 @@ internal sealed class UpdateService
         public long InstallerSize;
         public string InstallerSha256 = "";
         public string InstallerUrl = "";
+        public string InstallerEntry = "";
+        public long InstallerEntrySize;
+        public string InstallerEntrySha256 = "";
     }
 }

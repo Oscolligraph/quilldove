@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Checksum lists are consumed by sha256sum -c on Windows Git Bash and Linux.
+release/SHA256SUMS.txt text eol=lf
+release/windows/SHA256SUMS.txt text eol=lf
