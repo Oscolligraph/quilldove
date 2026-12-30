@@ -1,6 +1,6 @@
-# Quilldove 2.4.0 · Windows 发行资产（本地候选，尚未发布）
+# Quilldove 2.4.0 · Windows 发行资产（更新版本地资产，待替换线上附件）
 
-本目录是 2.4.0 的本地发行暂存区。截至 2026-12-31，所有文件只存在于本机工作区，尚未推送到 GitHub，也没有创建或上传 GitHub Release。公开最新版仍是 v2.3.1。
+本目录是 2.4.0 的更新版 Windows 发行资产。截至 2026-12-31 00:55（Asia/Shanghai），GitHub Release v2.4.0 已公开，但线上还是 2026-12-30 的旧 Windows 构建：两个同名旧 ZIP 与 APK，且缺少独立的 `Quilldove-Update.json`。本目录中的两个 ZIP 与独立清单是配合 schema 2 更新器重建的更新版，尚未推送或上传；需要替换线上两个同名 ZIP，并补传清单，APK 可沿用原附件（哈希未变）。
 
 ## 目录与附件
 
@@ -25,7 +25,7 @@ release/
 | `Quilldove-Update.json` | Windows 应用内更新清单（schema 2），指向同 Release 的 setup ZIP，并声明外层 ZIP 与内层 Setup 的大小/SHA-256 | 752 | `7fda33e90efce2d17bdf1b37f60f10d06d1a242aa98e52ae7cce3831834a6520` |
 | `../Quilldove-v2.4.0.apk` | Android 8.0+ APK，`versionCode 20400`，v2+v3 签名 | 7,843,292 | `f1cd33dba7ebf244ee8ffa9bba7ecf049a883e28ce9e8d7bfb1d5e23f1dcc444` |
 
-GitHub Release 的附件是平铺的。上传时请把下面 **4 个附件** 放在同一个公开、非草稿、非预发布的 `v2.4.0` Release 中：
+GitHub Release 的附件是平铺的。请把下面 **4 个附件** 放入同一个公开、非草稿、非预发布的 `v2.4.0` Release：APK 可沿用已有附件，两个 ZIP 覆盖/替换线上同名旧附件，`Quilldove-Update.json` 为新增附件。
 
 1. `Quilldove-windows-v2.4.0/Quilldove-windows-setup-v2.4.0.zip`（GitHub 附件名为 `Quilldove-windows-setup-v2.4.0.zip`）
 2. `Quilldove-windows-v2.4.0/Quilldove-2.4.0-win-x64-portable.zip`（GitHub 附件名为 `Quilldove-2.4.0-win-x64-portable.zip`）

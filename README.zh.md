@@ -81,13 +81,13 @@ Quilldove 是一个运行在 Android 手机、平板与 Windows 电脑上的 Mar
 | ![Android 原生阅读](docs/screenshots/android-reader.png) | ![Android 原生编辑器](docs/screenshots/editor-mobile.png) | ![更新面板](docs/screenshots/update-available.png) |
 
 > 说明：`update-available.png` 使用测试桥接展示更新流程的 UI，图中版本不一定对应当前可下载版本；截至 2026-12-31 本地更新 2.4.0 Windows 发行资产包时，
-> 远端公开 Release 仍为 v2.3.1，是否可更新取决于仓库是否已发布更高版本的 Release。截图中的书目、文本均为演示内容。
+> 远端现已公开 v2.4.0 Release，但其 Windows 附件仍是旧构建且缺少独立更新清单；本地重建的 schema 2 资产正在等待上传替换。是否可更新取决于已发布 Release 及其清单。截图中的书目、文本均为演示内容。
 
 ## 下载与安装
 
 正式版安装包通过 **GitHub Releases** 分发：<https://github.com/Oscolligraph/quilldove/releases/latest>。
-仓库不提交 APK 与 Windows 二进制安装包；下载后可用发布目录中的 `SHA256SUMS.txt` 核对 SHA-256。2.4.0 的本地签名 / 打包产物已准备完成；按新的发行格式，Windows 本地产物是 `release/windows/Quilldove-windows-v2.4.0/` 下的两个 ZIP 与单独放置的 `release/windows/Quilldove-Update.json`（schema 2），大小与哈希已更新，
-但当前尚未推送到远端 Release；本地交付清单见 [`release/windows/README.md`](release/windows/README.md)、仓库内被忽略的本地暂存目录 `release/` 与 `release/windows/`，旧版 Android 包见仓库外的 `Quilldove-历史版本归档/`。
+仓库不提交 APK 与 Windows 二进制安装包；下载后可用发布目录中的 `SHA256SUMS.txt` 核对 SHA-256。GitHub Release `v2.4.0` 已公开，但线上 Windows 附件仍是旧构建，且没有独立的 `Quilldove-Update.json`。按新的发行格式，本地更新版是 `release/windows/Quilldove-windows-v2.4.0/` 下的两个 ZIP 与单独放置的 `release/windows/Quilldove-Update.json`（schema 2），大小与哈希已更新，等待上传替换同名 ZIP 并补传清单；APK 未重建。
+本地交付清单见 [`release/windows/README.md`](release/windows/README.md)、仓库内被忽略的本地暂存目录 `release/` 与 `release/windows/`，旧版 Android 包见仓库外的 `Quilldove-历史版本归档/`。
 
 安装步骤：
 
